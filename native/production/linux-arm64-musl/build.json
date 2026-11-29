@@ -6,7 +6,7 @@
   },
   "variant": "production",
   "target": "aarch64-unknown-linux-musl",
-  "buildId": "cc10255b-c82f-4f60-adc9-7f63c6b27144",
+  "buildId": "5ad0d2b2-999b-4c33-aa08-9b8bbcbe00d4",
   "profile": "release",
   "protection": {
     "kind": "vmprotect",
@@ -34,8 +34,8 @@
     "instructions": {
       "auth_client_operation": 207,
       "auth_commit_binding": 100,
-      "auth_confirm_info": 1544,
-      "auth_confirm_operation": 338,
+      "auth_confirm_info": 261,
+      "auth_confirm_operation": 326,
       "auth_confirmation_lifetime": 31,
       "auth_credentials_generation": 73,
       "auth_http_status": 79,
@@ -58,19 +58,19 @@
         "abi": 1,
         "rustVersion": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "targetSpecSha256": "78c1b4742d650eba2d1b19661ea6b64443b1df718b32f70858878c270fa35ec4",
-        "functionPrefixes": 5872,
-        "narrowedTables": 1841
+        "functionPrefixes": 5878,
+        "narrowedTables": 1839
       },
       "musl": {
         "kind": "bss-loader",
         "abi": 1,
-        "file": "liblucky_vmp_6077282a332442538154b5765e54fec2.so",
-        "sha256": "3a0f547027a7356b5eb6f3c66bf277b8e69a3daa5707b98fd871320e1094db84",
+        "file": "liblucky_vmp_7d1873df4edf409d8457078e06eb0f6a.so",
+        "sha256": "0965401938bf6e0d00dce1f096c44358ad0ed6117d1702ffb96d60bb9dfa57bd",
         "sourceSha256": "cdf24cb30ac539807e5d2395467f949af57efc027e5dc04832eb88f4cc0185c3",
         "legacyInitFini": true
       }
     },
-    "sourceSha256": "e4f036acfc12b09f2b88dc2f41888ab665fd237c3483f3b463f88615c21f1a4d",
+    "sourceSha256": "849b0626dbace53dcc14cfdfb8fb534640fd13a168454087088c50dc958a7f9e",
     "profileSha256": "2f65aabc78c54974b88c4abf826a41b1430dd1e1a5480c8a26e9678110910218",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "aarch64-unknown-linux-musl",
@@ -81,7 +81,7 @@
   },
   "addon": "LuckyLillia.NTQQ.node",
   "sidecar": "libpmhq.so",
-  "runtime": "liblucky_vmp_6077282a332442538154b5765e54fec2.so",
+  "runtime": "liblucky_vmp_7d1873df4edf409d8457078e06eb0f6a.so",
   "sidecarProtection": {
     "kind": "vmprotect",
     "component": "sidecar",
@@ -111,13 +111,13 @@
       "musl": {
         "kind": "bss-loader",
         "abi": 1,
-        "file": "liblucky_vmp_3aceeaa0eb9b4a34a8a0e9f116277e91.so",
-        "sha256": "2783b411cb186b313c1cb284a3459298e6d18c9f1850c5e6de9027204332d588",
+        "file": "liblucky_vmp_f62ed2455c6e45c8a2a40ef9f53531f5.so",
+        "sha256": "b4a63ea6c29fd7c5fb64b86c828de74cec805890a8cb51ecfc4bb0604f9f4fcb",
         "sourceSha256": "cdf24cb30ac539807e5d2395467f949af57efc027e5dc04832eb88f4cc0185c3",
         "legacyInitFini": true
       }
     },
-    "sourceSha256": "f65056e72dd65b5d560dc835135fd33e0898eb3538f5124e0ccf3d3210009302",
+    "sourceSha256": "800cd0903dc19e95c0b40c95a1a09ad9f3647c9a0f9b050f13fe5a1f14dff293",
     "profileSha256": "cc1861ac4424b63e2dd23ab6bac9c77bbc5a6e08aae32932422bc8961ac4ed3c",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "aarch64-unknown-linux-musl",
@@ -133,11 +133,11 @@
       "invalid proof rejected"
     ]
   },
-  "sidecarRuntime": "liblucky_vmp_3aceeaa0eb9b4a34a8a0e9f116277e91.so",
+  "sidecarRuntime": "liblucky_vmp_f62ed2455c6e45c8a2a40ef9f53531f5.so",
   "files": {
-    "LuckyLillia.NTQQ.node": "0f47f992127a7d2440590ebb187493143eefe076307023d3c5dad81236892b30",
-    "libpmhq.so": "e4ecdfe598c069ec30e5900e4bc164ffb03307a7b10f931417684199439195f8",
-    "liblucky_vmp_6077282a332442538154b5765e54fec2.so": "3a0f547027a7356b5eb6f3c66bf277b8e69a3daa5707b98fd871320e1094db84",
-    "liblucky_vmp_3aceeaa0eb9b4a34a8a0e9f116277e91.so": "2783b411cb186b313c1cb284a3459298e6d18c9f1850c5e6de9027204332d588"
+    "LuckyLillia.NTQQ.node": "055f24881bf832f42bf1c01cd6e8f556f5ab46fdb10de88181fdb41ced47cb1f",
+    "libpmhq.so": "578e4d9905b9522e7946355b51f557409c1080f1ebea45bc04847fc69d359e4f",
+    "liblucky_vmp_7d1873df4edf409d8457078e06eb0f6a.so": "0965401938bf6e0d00dce1f096c44358ad0ed6117d1702ffb96d60bb9dfa57bd",
+    "liblucky_vmp_f62ed2455c6e45c8a2a40ef9f53531f5.so": "b4a63ea6c29fd7c5fb64b86c828de74cec805890a8cb51ecfc4bb0604f9f4fcb"
   }
 }
