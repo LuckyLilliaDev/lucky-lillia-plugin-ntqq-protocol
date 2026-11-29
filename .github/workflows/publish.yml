@@ -10,19 +10,20 @@ on:
         description: Build, test and pack without publishing
         type: boolean
         default: true
+      verify_run_id:
+        description: Only recheck an accepted release from this workflow run ID (skips build and publish)
+        type: string
+        default: ''
 
 permissions:
   contents: read
-
-concurrency:
-  group: publish-npm
-  cancel-in-progress: false
 
 env:
   NPM_CONFIG_REGISTRY: https://registry.npmjs.org
 
 jobs:
   build:
+    if: ${{ !inputs.verify_run_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -72,9 +73,12 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
+    if: ${{ !inputs.verify_run_id && (github.event_name != 'workflow_dispatch' || !inputs.dry_run) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: publish-npm
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
@@ -114,5 +118,83 @@ jobs:
           NPM_TAG: ${{ steps.release.outputs.npm_tag }}
         run: npm publish "$PACKAGE_TARBALL" --ignore-scripts --provenance --access public --tag "$NPM_TAG" --registry=https://registry.npmjs.org
 
-      - name: Verify public version and integrity
+      - name: Save accepted release metadata for independent verification
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-release-metadata
+          path: ${{ runner.temp }}/npm-release/release.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Record accepted npm submission
+        run: |
+          echo '## npm upload accepted' >> "$GITHUB_STEP_SUMMARY"
+          echo 'npm accepted the package. Public availability and integrity are checked by the separate verification job; acceptance does not mean the package is installable yet.' >> "$GITHUB_STEP_SUMMARY"
+
+  verify-publication:
+    name: Verify public npm package
+    needs: publish
+    if: ${{ always() && (needs.publish.result == 'success' || inputs.verify_run_id) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: verify-npm-${{ inputs.verify_run_id || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout verification scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Locate original accepted release
+        id: source
+        uses: actions/github-script@v8
+        env:
+          SOURCE_RELEASE_RUN_ID: ${{ inputs.verify_run_id || github.run_id }}
+        with:
+          script: |
+            const value = process.env.SOURCE_RELEASE_RUN_ID;
+            if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+              throw new Error('verify_run_id must be a positive workflow run ID');
+            }
+            const run_id = Number(value);
+            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id });
+            if (run.path !== '.github/workflows/publish.yml' || !['push', 'workflow_dispatch'].includes(run.event)) {
+              throw new Error('The source must be a release run of this repository publish workflow');
+            }
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              ...context.repo, run_id, filter: 'all', per_page: 100,
+            });
+            const accepted = jobs.some(job => job.name === 'publish' && job.steps?.some(step =>
+              step.name === 'Publish with npm trusted publishing' && step.conclusion === 'success'));
+            if (!accepted) throw new Error('The source run has no successful npm publish step; nothing will be republished');
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id, per_page: 100,
+            });
+            const artifact = ['npm-release-metadata', 'npm-package'].map(name =>
+              artifacts.find(item => item.name === name && !item.expired)).find(Boolean);
+            if (!artifact) throw new Error('Original release artifacts have expired or are missing');
+            core.setOutput('run_id', value);
+            core.setOutput('artifact_name', artifact.name);
+
+      - name: Download original release metadata
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ steps.source.outputs.artifact_name }}
+          path: ${{ runner.temp }}/npm-release
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Check public version and SHA-512 integrity (pending is reported separately)
+        env:
+          SOURCE_RELEASE_RUN_ID: ${{ steps.source.outputs.run_id }}
+          NPM_VERIFY_TIMEOUT_MS: '900000'
         run: node scripts/release.mjs published "$RUNNER_TEMP/npm-release"

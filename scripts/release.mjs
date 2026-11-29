@@ -11,6 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repository = 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol'
 const name = '@luckylillia-dev/plugin-nt-protocol'
 const registry = 'https://registry.npmjs.org'
+const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?$/
 const targets = ['win-x64', 'darwin-x64', 'darwin-arm64', 'linux-x64-glibc',
   'linux-arm64-glibc', 'linux-x64-musl', 'linux-arm64-musl']
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
@@ -18,7 +19,7 @@ const checksum = file => 'sha512-' + createHash('sha512').update(readFileSync(fi
 
 export function validatePackage(pkg) {
   assert.equal(pkg.name, name)
-  assert.match(pkg.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?$/, 'Use an npm release version without build metadata')
+  assert.match(pkg.version, versionPattern, 'Use an npm release version without build metadata')
   assert.equal(pkg.repository?.type, 'git')
   assert.equal(pkg.repository?.url, 'git+https://github.com/' + repository + '.git')
   assert.equal(pkg.publishConfig?.registry, registry)
@@ -102,8 +103,125 @@ async function registryVersion(pkg) {
     { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } })
 }
 
+export function validateReleaseRecord(release) {
+  assert.equal(release.name, name)
+  assert.match(release.version, versionPattern)
+  assert.equal(release.filename, 'luckylillia-dev-plugin-nt-protocol-' + release.version + '.tgz')
+  assert.equal(release.npmTag, release.version.includes('-') ? 'next' : 'latest')
+  assert.match(release.integrity, /^sha512-[A-Za-z0-9+/]{86}==$/)
+  return release
+}
+
+// A later release may legitimately move latest/next while an older one is checked.
+export function compareReleaseVersions(a, b) {
+  assert.match(a, versionPattern)
+  assert.match(b, versionPattern)
+  const [aCore, ...aPre] = a.split('-')
+  const [bCore, ...bPre] = b.split('-')
+  const left = aCore.split('.').map(BigInt)
+  const right = bCore.split('.').map(BigInt)
+  for (let i = 0; i < 3; i++) if (left[i] !== right[i]) return left[i] > right[i] ? 1 : -1
+  if (!aPre.length || !bPre.length) return Number(!aPre.length) - Number(!bPre.length)
+  const ap = aPre.join('-').split('.')
+  const bp = bPre.join('-').split('.')
+  for (let i = 0; i < Math.max(ap.length, bp.length); i++) {
+    if (ap[i] === bp[i]) continue
+    if (ap[i] === undefined || bp[i] === undefined) return ap[i] === undefined ? -1 : 1
+    const an = /^\d+$/.test(ap[i]), bn = /^\d+$/.test(bp[i])
+    if (an && bn) return BigInt(ap[i]) > BigInt(bp[i]) ? 1 : -1
+    if (an !== bn) return an ? -1 : 1
+    return ap[i] > bp[i] ? 1 : -1
+  }
+  return 0
+}
+
+export async function publicationStatus(release, request = fetch) {
+  validateReleaseRecord(release)
+  const probe = async version => {
+    const response = await request(registry + '/' + encodeURIComponent(release.name) + '/' + encodeURIComponent(version),
+      { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } })
+    if (response.ok) return { data: await response.json() }
+    await response.body?.cancel()
+    if (response.status === 404) return { state: 'pending', reason: `${version} is not public yet` }
+    if (response.status === 429 || response.status >= 500) {
+      return { state: 'retry', reason: `npm registry returned HTTP ${response.status}` }
+    }
+    throw new Error('Public version verification failed: HTTP ' + response.status)
+  }
+  const version = await probe(release.version)
+  if (!version.data) return version
+  assert.equal(version.data.name, release.name)
+  assert.equal(version.data.version, release.version)
+  assert.equal(version.data.dist?.integrity, release.integrity, 'Public package differs from the checked archive')
+  const tag = await probe(release.npmTag)
+  if (!tag.data) return tag
+  assert.equal(tag.data.name, release.name)
+  if (compareReleaseVersions(tag.data.version, release.version) < 0) {
+    return { state: 'pending', reason: `${release.npmTag} still points to ${tag.data.version}` }
+  }
+  if (tag.data.version === release.version) {
+    assert.equal(tag.data.dist?.integrity, release.integrity, 'Tagged package differs from the checked archive')
+  }
+  return { state: 'verified', tagVersion: tag.data.version }
+}
+
+export async function waitForPublication(release, {
+  request = fetch, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now,
+  timeoutMs = 15 * 60_000, intervalMs = 60_000, onProgress = () => {},
+} = {}) {
+  validateReleaseRecord(release)
+  assert(Number.isSafeInteger(timeoutMs) && timeoutMs >= 0 && timeoutMs <= 60 * 60_000, 'Invalid publication timeout')
+  assert(Number.isSafeInteger(intervalMs) && intervalMs > 0 && intervalMs <= 60_000, 'Invalid publication poll interval')
+  const deadline = now() + timeoutMs
+  for (;;) {
+    let result
+    try {
+      result = await publicationStatus(release, request)
+    } catch (error) {
+      if (!(error instanceof TypeError) && !['TimeoutError', 'AbortError'].includes(error.name)) throw error
+      result = { state: 'retry', reason: `npm registry request failed (${error.name})` }
+    }
+    onProgress(result)
+    if (result.state === 'verified') return result
+    const remaining = deadline - now()
+    if (remaining <= 0) {
+      if (result.state === 'retry') throw new Error('Could not verify publication: ' + result.reason + '. Recheck the original release; do not republish.')
+      return result
+    }
+    await sleep(Math.min(intervalMs, remaining))
+  }
+}
+
+export function publicationReport(release, result, runId) {
+  validateReleaseRecord(release)
+  const title = `${release.name}@${release.version}`
+  if (result.state === 'verified') {
+    return `## Public package verified\n\n${title} is public and its SHA-512 integrity matches the original CI artifact.\n\n${release.npmTag} currently points to ${result.tagVersion}.\n`
+  }
+  assert.equal(result.state, 'pending')
+  const retry = /^\d+$/.test(runId || '') ? ` Set verify_run_id to ${runId}.` : ''
+  return `## Publication still pending\n\nThe npm upload was accepted, but ${title} has not passed public version/tag verification yet. This is not confirmation that it is installable.\n\n${result.reason}.\n\nCheck npm processing/review status if the delay continues. Use the verification-only workflow input to check again.${retry} It skips build and publish; do not republish this version.\n`
+}
+
 async function main() {
   const [command, output] = process.argv.slice(2)
+  if (command === 'published') {
+    assert(output, 'Pass the directory containing the original release.json')
+    // Verification-only retries must use the original artifact, even after main
+    // has advanced to another package version. No tarball download is necessary.
+    const release = validateReleaseRecord(json(path.join(path.resolve(output), 'release.json')))
+    const result = await waitForPublication(release, {
+      timeoutMs: process.env.NPM_VERIFY_TIMEOUT_MS === undefined ? 15 * 60_000 : Number(process.env.NPM_VERIFY_TIMEOUT_MS),
+      onProgress: status => console.log(`[npm verification] ${status.state}: ${status.reason || release.version}`),
+    })
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `publication_status=${result.state}\n`)
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      publicationReport(release, result, process.env.SOURCE_RELEASE_RUN_ID))
+    if (result.state === 'pending') {
+      console.log('::warning::npm accepted the upload, but public availability is still pending. Recheck with verify_run_id; do not republish.')
+    } else console.log('Published and verified ' + release.name + '@' + release.version)
+    return
+  }
   const pkg = json(path.join(root, 'package.json'))
   const npmTag = validatePackage(pkg)
   if (command === 'metadata') {
@@ -119,7 +237,7 @@ async function main() {
     console.log(pkg.name + '@' + pkg.version + ' has not been published')
     return
   }
-  assert.ok(['pack', 'verify', 'published'].includes(command) && output,
+  assert.ok(['pack', 'verify'].includes(command) && output,
     'Usage: node scripts/release.mjs metadata|available|pack <directory>|verify <directory>|published <directory>')
   const directory = path.resolve(output)
   const [pack] = json(path.join(directory, 'pack.json'))
@@ -138,25 +256,6 @@ async function main() {
   if (command === 'verify') {
     inspectTarball(tarball, pkg, pack)
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tarball=${tarball}\nnpm_tag=${npmTag}\n`)
-  }
-  if (command === 'published') {
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const response = await registryVersion(pkg)
-      if (response.ok) {
-        const published = await response.json()
-        assert.equal(published.name, pkg.name)
-        assert.equal(published.version, pkg.version)
-        assert.equal(published.dist?.integrity, release.integrity, 'Public package differs from the checked archive')
-        const taggedResponse = await fetch(registry + '/' + encodeURIComponent(pkg.name) + '/' + npmTag,
-          { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } })
-        if (taggedResponse.ok && (await taggedResponse.json()).version === pkg.version) {
-          console.log('Published and verified ' + pkg.name + '@' + pkg.version + ' (' + npmTag + ')')
-          return
-        }
-      } else if (response.status !== 404) throw new Error('Public version verification failed: HTTP ' + response.status)
-      if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 15_000))
-    }
-    throw new Error('npm accepted the publish command, but the version/tag is not public yet. Check npm Staged Packages/automated review before retrying; do not republish this version.')
   }
   console.log('Checked ' + pack.filename + ': ' + release.integrity)
 }
