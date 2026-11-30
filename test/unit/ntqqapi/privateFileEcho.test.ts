@@ -42,7 +42,7 @@ function makeApi(sendC2CFileMessage: ReturnType<typeof vi.fn>) {
   const parallel = vi.fn()
   const api = Object.create(NTMsgApi.prototype) as NTMsgApi
   Object.defineProperty(api, 'ctx', {
-    value: { qqProtocol: { sendC2CFileMessage, selfInfo: { uid: SELF_UID, uin: SELF_UIN, nick: '', online: true } }, parallel },
+    value: { qqProtocol: { sendC2CFileMessage, selfInfo: { uid: SELF_UID, uin: SELF_UIN, nick: '测试昵称', online: true } }, parallel },
     writable: true,
   })
   return { api, parallel }
@@ -55,6 +55,25 @@ function sentMessage(parallel: ReturnType<typeof vi.fn>): RawMessage {
 }
 
 describe('私聊文件发送补 nt/message-sent', () => {
+  it('普通私聊消息回显携带自己的昵称', async () => {
+    const api = Object.create(NTMsgApi.prototype) as NTMsgApi
+    Object.defineProperty(api, 'ctx', {
+      value: {
+        qqProtocol: {
+          sendMessage: vi.fn(async () => protocolResult()),
+          selfInfo: { uid: SELF_UID, uin: SELF_UIN, nick: '测试昵称', online: true },
+        },
+        ntUserApi: { getUinByUid: vi.fn(async () => PEER_UIN) },
+        logger: () => ({ debug: vi.fn() }),
+      },
+    })
+    const message = await api.sendMsg({ chatType: ChatType.C2C, peerUid: PEER_UID }, [
+      { elementType: ElementType.Text, textElement: { content: '测试', atType: 0, atUid: '', atUin: 0 } },
+    ])
+    expect(message.sendNickName).toBe('测试昵称')
+    expect(message.elements[0].textElement?.content).toBe('测试')
+  })
+
   it('发送成功后补一条带 fileElement 的自发消息', async () => {
     const send = vi.fn(async () => protocolResult())
     const { api, parallel } = makeApi(send)
@@ -67,6 +86,7 @@ describe('私聊文件发送补 nt/message-sent', () => {
     expect(msg.peerUin).toBe(PEER_UIN)
     expect(msg.senderUid).toBe(SELF_UID)
     expect(msg.senderUin).toBe(+SELF_UIN)
+    expect(msg.sendNickName).toBe('测试昵称')
     expect(msg.elements).toHaveLength(1)
     expect(msg.elements[0].elementType).toBe(ElementType.File)
     expect(msg.elements[0].fileElement).toMatchObject({

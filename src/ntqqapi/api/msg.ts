@@ -144,7 +144,7 @@ export class NTMsgApi extends Service {
       peerUin: chatType === ChatType.Group
         ? +peer.peerUid
         : await this.ctx.ntUserApi.getUinByUid(peer.peerUid),
-      sendNickName: '',
+      sendNickName: this.ctx.qqProtocol.selfInfo.nick || '',
       sendMemberName: '',
       chatType,
       elements: parseElements(elems as InferProtoModel<typeof Msg.Elem>[], chatType === ChatType.Group),
@@ -342,7 +342,7 @@ export class NTMsgApi extends Service {
       senderUin: +this.ctx.qqProtocol.selfInfo.uin,
       peerUid: opts.toUid,
       peerUin: opts.toUin,
-      sendNickName: '',
+      sendNickName: this.ctx.qqProtocol.selfInfo.nick || '',
       sendMemberName: '',
       chatType: ChatType.C2C,
       // 跟接收端 convertToRawMessage 的 PrivateFile 分支对齐
