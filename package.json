@@ -1,6 +1,6 @@
 {
   "name": "@luckylillia-dev/plugin-nt-protocol",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "type": "module",
   "description": "LuckyLillia NTQQ protocol: QR/quick login and official QQ client bridge",
   "main": "./lib/index.js",
@@ -33,13 +33,11 @@
       "implements": [
         "qqProtocol",
         "app",
-        "store",
-        "ntOnebot"
+        "store"
       ],
       "labels": {
         "app": "NTQQ 账号登录",
-        "store": "NTQQ 账号登录",
-        "ntOnebot": "NTQQ 账号登录"
+        "store": "NTQQ 账号登录"
       }
     },
     "description": "扫码、快速登录或桥接官方 QQ 客户端，为 OneBot、Milky、Satori 和 WebQQ 提供 NTQQ 账号服务",
@@ -112,7 +110,15 @@
       "types": "./lib/declarations/onebot.d.ts",
       "default": "./lib/onebot.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./native": {
+      "types": "./lib/declarations/account.d.ts",
+      "default": "./lib/native.js"
+    },
+    "./helpers": {
+      "types": "./lib/declarations/helpers.d.ts",
+      "default": "./lib/helpers.js"
+    }
   },
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -153,6 +159,6 @@
   },
   "publishConfig": {
     "access": "public",
-    "registry": "https://registry.npmjs.org"
+    "registry": "https://npm.cnb.cool/luckylillia/i/-/packages/"
   }
 }

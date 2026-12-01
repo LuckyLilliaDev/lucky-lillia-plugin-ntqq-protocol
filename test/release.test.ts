@@ -43,6 +43,7 @@ describe('release validation', () => {
       { name: '@luckylillia-dev/plugin-onebot11' },
       { repository: { type: 'git', url: 'git+https://github.com/another/repo.git' } },
       { publishConfig: { access: 'public', registry: 'https://registry.npmmirror.com' } },
+      { publishConfig: { access: 'public', registry: 'https://registry.npmjs.org' } },
       { private: true },
     ]) expect(() => validatePackage({ ...pkg, ...replacement })).toThrow()
   })

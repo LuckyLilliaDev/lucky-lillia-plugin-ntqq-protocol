@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  compareReleaseVersions, publicationReport, publicationStatus,
-  validateReleaseRecord, waitForPublication,
+  compareReleaseVersions, publicationReport, publicationStatus, githubSource,
+  validateReleaseRecord, waitForPublication, registry,
 } from '../scripts/release.mjs'
 
 const release = {
@@ -10,7 +10,12 @@ const release = {
   integrity: 'sha512-' + Buffer.alloc(64, 42).toString('base64'),
 }
 const published = (version = release.version, integrity = release.integrity) => Response.json({
-  name: release.name, version, dist: { integrity },
+  name: release.name,
+  versions: {
+    [release.version]: { name: release.name, version: release.version, dist: { integrity: release.integrity } },
+    [version]: { name: release.name, version, dist: { integrity } },
+  },
+  'dist-tags': { [release.npmTag]: version },
 })
 const status = (code: number) => new Response(null, { status: code })
 function clockOptions(request: ReturnType<typeof vi.fn>, timeoutMs = 180_000) {
@@ -20,6 +25,11 @@ function clockOptions(request: ReturnType<typeof vi.fn>, timeoutMs = 180_000) {
 }
 
 describe('npm publication verification', () => {
+  it('generates GitHub source metadata from the exact checked tarball without a second build', () => {
+    expect(githubSource(release)).toEqual({ name: release.name, version: release.version,
+      github: { tag: 'v1.0.4', asset: release.filename, integrity: release.integrity } })
+    expect(() => githubSource({ ...release, integrity: 'invalid' })).toThrow()
+  })
   it('allows processing beyond the old 75-second limit and verifies the original digest', async () => {
     const request = vi.fn()
       .mockResolvedValueOnce(status(404)).mockResolvedValueOnce(status(404)).mockResolvedValueOnce(status(404))
@@ -27,7 +37,7 @@ describe('npm publication verification', () => {
     const options = clockOptions(request)
     expect(await waitForPublication(release, options)).toEqual({ state: 'verified', tagVersion: '1.0.4' })
     expect(options.sleep).toHaveBeenCalledTimes(3)
-    expect(request).toHaveBeenCalledTimes(5)
+    expect(request).toHaveBeenCalledTimes(4)
   })
 
   it('reports pending availability at the deadline without claiming publication or throwing', async () => {
@@ -43,22 +53,34 @@ describe('npm publication verification', () => {
 
   it('waits for the dist-tag to catch up after the version becomes visible', async () => {
     const request = vi.fn()
-      .mockResolvedValueOnce(published()).mockResolvedValueOnce(published('1.0.3'))
+      .mockResolvedValueOnce(published('1.0.3'))
       .mockImplementation(async () => published())
     const options = clockOptions(request)
     expect((await waitForPublication(release, options)).state).toBe('verified')
     expect(options.sleep).toHaveBeenCalledTimes(1)
   })
 
-  it('checks an older artifact independently of main and allows latest to advance', async () => {
-    const request = vi.fn().mockResolvedValueOnce(published()).mockResolvedValueOnce(published('1.0.6', 'a-newer-package'))
-    expect(await publicationStatus(release, request)).toEqual({ state: 'verified', tagVersion: '1.0.6' })
-    expect(request.mock.calls[0][0]).toContain('/1.0.4')
+  it('does not mistake an existing package document for the requested version', async () => {
+    const request = vi.fn(async () => Response.json({ name: release.name, versions: {}, 'dist-tags': { latest: '1.0.3' } }))
+    expect(await publicationStatus(release, request)).toEqual({ state: 'pending', reason: '1.0.4 is not public yet' })
+    expect(request).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['version', 'tag'])('fails immediately on a %s integrity mismatch', async target => {
+  it('waits when a tag references a version missing from the package document', async () => {
+    const data = await published().json()
+    data['dist-tags'].latest = '1.0.6'
+    expect(await publicationStatus(release, vi.fn(async () => Response.json(data))))
+      .toEqual({ state: 'pending', reason: 'latest references missing version 1.0.6' })
+  })
+
+  it('checks an older artifact independently of main and allows latest to advance', async () => {
+    const request = vi.fn().mockResolvedValueOnce(published('1.0.6', 'a-newer-package'))
+    expect(await publicationStatus(release, request)).toEqual({ state: 'verified', tagVersion: '1.0.6' })
+    expect(request.mock.calls[0][0]).toBe(registry + encodeURIComponent(release.name))
+  })
+
+  it('fails immediately on a version integrity mismatch', async () => {
     const request = vi.fn()
-    if (target === 'tag') request.mockResolvedValueOnce(published())
     request.mockResolvedValueOnce(published(release.version, 'sha512-wrong'))
     const options = clockOptions(request)
     await expect(waitForPublication(release, options)).rejects.toThrow('differs from the checked archive')

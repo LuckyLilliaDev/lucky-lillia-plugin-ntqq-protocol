@@ -10,12 +10,18 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repository = 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol'
 const name = '@luckylillia-dev/plugin-nt-protocol'
-const registry = 'https://registry.npmjs.org'
+export const registry = 'https://npm.cnb.cool/luckylillia/i/-/packages/'
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?$/
 const targets = ['win-x64', 'darwin-x64', 'darwin-arm64', 'linux-x64-glibc',
   'linux-arm64-glibc', 'linux-x64-musl', 'linux-arm64-musl']
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
 const checksum = file => 'sha512-' + createHash('sha512').update(readFileSync(file)).digest('base64')
+
+export function githubSource(release) {
+  validateReleaseRecord(release)
+  return { name: release.name, version: release.version,
+    github: { tag: 'v' + release.version, asset: release.filename, integrity: release.integrity } }
+}
 
 export function validatePackage(pkg) {
   assert.equal(pkg.name, name)
@@ -99,8 +105,12 @@ function inspectTarball(file, pkg, pack) {
 }
 
 async function registryVersion(pkg) {
-  return fetch(registry + '/' + encodeURIComponent(pkg.name) + '/' + encodeURIComponent(pkg.version),
+  const response = await fetch(registry + encodeURIComponent(pkg.name),
     { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } })
+  if (!response.ok) return response
+  const data = await response.json()
+  assert.equal(data.name, pkg.name)
+  return data.versions?.[pkg.version] ? Response.json(data.versions[pkg.version]) : new Response(null, { status: 404 })
 }
 
 export function validateReleaseRecord(release) {
@@ -137,32 +147,34 @@ export function compareReleaseVersions(a, b) {
 
 export async function publicationStatus(release, request = fetch) {
   validateReleaseRecord(release)
-  const probe = async version => {
-    const response = await request(registry + '/' + encodeURIComponent(release.name) + '/' + encodeURIComponent(version),
-      { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } })
-    if (response.ok) return { data: await response.json() }
+  // CNB serves versions and tags in the package document; /name/version returns 404 even for existing versions.
+  const response = await request(registry + encodeURIComponent(release.name),
+    { signal: AbortSignal.timeout(30_000), headers: { 'cache-control': 'no-cache' } })
+  if (!response.ok) {
     await response.body?.cancel()
-    if (response.status === 404) return { state: 'pending', reason: `${version} is not public yet` }
+    if (response.status === 404) return { state: 'pending', reason: `${release.version} is not public yet` }
     if (response.status === 429 || response.status >= 500) {
-      return { state: 'retry', reason: `npm registry returned HTTP ${response.status}` }
+      return { state: 'retry', reason: `CNB registry returned HTTP ${response.status}` }
     }
     throw new Error('Public version verification failed: HTTP ' + response.status)
   }
-  const version = await probe(release.version)
-  if (!version.data) return version
-  assert.equal(version.data.name, release.name)
-  assert.equal(version.data.version, release.version)
-  assert.equal(version.data.dist?.integrity, release.integrity, 'Public package differs from the checked archive')
-  const tag = await probe(release.npmTag)
-  if (!tag.data) return tag
-  assert.equal(tag.data.name, release.name)
-  if (compareReleaseVersions(tag.data.version, release.version) < 0) {
-    return { state: 'pending', reason: `${release.npmTag} still points to ${tag.data.version}` }
+  const data = await response.json()
+  assert.equal(data.name, release.name)
+  const version = data.versions?.[release.version]
+  if (!version) return { state: 'pending', reason: `${release.version} is not public yet` }
+  assert.equal(version.name, release.name)
+  assert.equal(version.version, release.version)
+  assert.equal(version.dist?.integrity, release.integrity, 'Public package differs from the checked archive')
+  const tagVersion = data['dist-tags']?.[release.npmTag]
+  if (!tagVersion) return { state: 'pending', reason: `${release.npmTag} is not public yet` }
+  const tag = data.versions?.[tagVersion]
+  if (!tag) return { state: 'pending', reason: `${release.npmTag} references missing version ${tagVersion}` }
+  assert.equal(tag.name, release.name)
+  assert.equal(tag.version, tagVersion)
+  if (compareReleaseVersions(tagVersion, release.version) < 0) {
+    return { state: 'pending', reason: `${release.npmTag} still points to ${tagVersion}` }
   }
-  if (tag.data.version === release.version) {
-    assert.equal(tag.data.dist?.integrity, release.integrity, 'Tagged package differs from the checked archive')
-  }
-  return { state: 'verified', tagVersion: tag.data.version }
+  return { state: 'verified', tagVersion }
 }
 
 export async function waitForPublication(release, {
@@ -179,7 +191,7 @@ export async function waitForPublication(release, {
       result = await publicationStatus(release, request)
     } catch (error) {
       if (!(error instanceof TypeError) && !['TimeoutError', 'AbortError'].includes(error.name)) throw error
-      result = { state: 'retry', reason: `npm registry request failed (${error.name})` }
+      result = { state: 'retry', reason: `CNB registry request failed (${error.name})` }
     }
     onProgress(result)
     if (result.state === 'verified') return result
@@ -200,7 +212,7 @@ export function publicationReport(release, result, runId) {
   }
   assert.equal(result.state, 'pending')
   const retry = /^\d+$/.test(runId || '') ? ` Set verify_run_id to ${runId}.` : ''
-  return `## Publication still pending\n\nThe npm upload was accepted, but ${title} has not passed public version/tag verification yet. This is not confirmation that it is installable.\n\n${result.reason}.\n\nCheck npm processing/review status if the delay continues. Use the verification-only workflow input to check again.${retry} It skips build and publish; do not republish this version.\n`
+  return `## Publication still pending\n\nThe CNB upload was accepted, but ${title} has not passed public version/tag verification yet. This is not confirmation that it is installable.\n\n${result.reason}.\n\nCheck CNB registry availability if the delay continues. Use the verification-only workflow input to check again.${retry} It skips build and publish; do not republish this version.\n`
 }
 
 async function main() {
@@ -212,13 +224,13 @@ async function main() {
     const release = validateReleaseRecord(json(path.join(path.resolve(output), 'release.json')))
     const result = await waitForPublication(release, {
       timeoutMs: process.env.NPM_VERIFY_TIMEOUT_MS === undefined ? 15 * 60_000 : Number(process.env.NPM_VERIFY_TIMEOUT_MS),
-      onProgress: status => console.log(`[npm verification] ${status.state}: ${status.reason || release.version}`),
+      onProgress: status => console.log(`[CNB verification] ${status.state}: ${status.reason || release.version}`),
     })
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `publication_status=${result.state}\n`)
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       publicationReport(release, result, process.env.SOURCE_RELEASE_RUN_ID))
     if (result.state === 'pending') {
-      console.log('::warning::npm accepted the upload, but public availability is still pending. Recheck with verify_run_id; do not republish.')
+      console.log('::warning::CNB accepted the upload, but public availability is still pending. Recheck with verify_run_id; do not republish.')
     } else console.log('Published and verified ' + release.name + '@' + release.version)
     return
   }
@@ -233,7 +245,7 @@ async function main() {
     const response = await registryVersion(pkg)
     assert.equal(response.status, 404, response.ok
       ? pkg.name + '@' + pkg.version + ' is already published; increment the version before releasing'
-      : 'npm registry availability check failed: HTTP ' + response.status)
+      : 'CNB registry availability check failed: HTTP ' + response.status)
     console.log(pkg.name + '@' + pkg.version + ' has not been published')
     return
   }
@@ -249,13 +261,15 @@ async function main() {
   if (command === 'pack') {
     inspectTarball(tarball, pkg, pack)
     writeFileSync(path.join(directory, 'release.json'), JSON.stringify(release, null, 2) + '\n')
+    writeFileSync(path.join(directory, 'github-source.json'), JSON.stringify(githubSource(release), null, 2) + '\n')
   } else {
     assert.deepEqual(json(path.join(directory, 'release.json')), release)
     assert.equal(checksum(tarball), release.integrity, 'Downloaded artifact differs from the checked archive')
   }
   if (command === 'verify') {
     inspectTarball(tarball, pkg, pack)
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tarball=${tarball}\nnpm_tag=${npmTag}\n`)
+    writeFileSync(path.join(directory, 'github-source.json'), JSON.stringify(githubSource(release), null, 2) + '\n')
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `tarball=${tarball}\nnpm_tag=${npmTag}\nrelease_tag=v${release.version}\n`)
   }
   console.log('Checked ' + pack.filename + ': ' + release.integrity)
 }
