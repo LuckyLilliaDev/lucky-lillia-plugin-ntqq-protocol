@@ -29,7 +29,6 @@ import { NTProtocolSchema } from './settings'
 import { LoginInfoRoutes } from './loginInfoRoutes'
 import { bindLoggerFactory, setConfigLogLevel } from './support/logger'
 import { installFFmpegBridge } from './support/utils/ffmpeg'
-import { OneBotActions } from './onebot/service'
 import * as NTQQMessaging from './universal'
 
 export const name = 'nt-protocol'
@@ -79,7 +78,6 @@ export async function apply(ctx: Context, config: NTProtocolConfig) {
   ctx.plugin(NTSystemApi)
   ctx.plugin(NTLoginRoutes)
   ctx.plugin(NTStatsRoutes)
-  ctx.plugin(OneBotActions)
 
   // This database belongs to one logged-in identity. Plugins use the instance database (builtin:database).
   ctx.inject(['qqProtocol', 'config'], (ctx) => {

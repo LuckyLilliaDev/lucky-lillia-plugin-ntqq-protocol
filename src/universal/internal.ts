@@ -1,25 +1,32 @@
 import { Context } from 'cordis'
 import { decodeMessageId } from './utils'
 import { internalMethodName } from './internalNames'
+import { initActionMap } from '../onebot/action'
+import { createNTQQNative, type NTQQNative } from '../account'
 
-// The account's own API, bot.internal, is OneBot 11's with the go-cqhttp and LLOneBot extensions: the actions the
-// OneBot adapter serves, run here without its connections, so they work with that adapter switched off. Only ctx is
-// what an action takes from the adapter (BaseAction).
+// Root methods are the frozen OneBot-compatible legacy API. Native capability groups share the root.
+// Compatibility actions belong to this account, never to a running OneBot adapter or shared action service.
 
-export type Internal = Record<string, (params?: Record<string, unknown>) => Promise<any>>
+// Older SDKs describe the generic root as a function dictionary. Native groups retain their exact types.
+export type Internal = Readonly<Record<string, any>> & NTQQNative
 
 export function createInternal(ctx: Context): Internal {
-  const internal: Internal = {}
-  for (const [name, action] of ctx.ntOnebot.actionMap) {
+  let disposed = false
+  ctx.effect(() => () => { disposed = true })
+  const internal: Record<string, unknown> = { ...createNTQQNative(ctx) }
+  for (const [name, action] of initActionMap({ ctx })) {
     const method = internalMethodName(name)
-    if (method) internal[method] = params => call(ctx, action, params)
+    if (method) internal[method] = async (params?: Record<string, unknown>) => {
+      if (disposed) throw new Error('NTQQ 账号接口已失效，请从当前 Bot 重新获取')
+      return call(ctx, action, params)
+    }
   }
-  return internal
+  return Object.freeze(internal) as Internal
 }
 
 async function call(ctx: Context, action: { handle(params: any, options: { messageFormat: 'array'; debug: boolean }): Promise<{ retcode: number; wording?: string; message?: string; data?: unknown }> }, params: Record<string, unknown> = {}) {
   const result = await action.handle(await withOneBotIds(ctx, params), { messageFormat: 'array', debug: false })
-  if (result.retcode !== 0) throw new Error(result.wording || result.message || `retcode ${result.retcode}`)
+  if (result.retcode !== 0) throw Object.assign(new Error(result.wording || result.message || `retcode ${result.retcode}`), { retcode: result.retcode })
   return result.data
 }
 

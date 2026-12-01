@@ -5,7 +5,7 @@ declare module 'cordis' {
   interface Context { ntOnebot: OneBotActions }
 }
 
-/** OneBot-compatible account API. It never opens HTTP/WebSocket connections. */
+/** @deprecated Compatibility export only. NTQQ no longer mounts this service; adapters own their actions. */
 export class OneBotActions extends Service {
   static inject = ['ntMsgApi', 'ntFileApi', 'ntFriendApi', 'ntGroupApi', 'ntUserApi',
     'ntWebApi', 'ntSystemApi', 'store', 'app', 'qqProtocol', 'timer', 'config']

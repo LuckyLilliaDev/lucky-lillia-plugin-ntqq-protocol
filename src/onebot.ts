@@ -1,4 +1,4 @@
-/** NTQQ account actions and pure OneBot models. No network adapter is started by this entry. */
+/** @deprecated Frozen compatibility API for old bot.internal callers. New OneBot features belong to the OneBot plugin. */
 export * from './onebot/types'
 export * from './onebot/entities'
 export * from './onebot/utils'

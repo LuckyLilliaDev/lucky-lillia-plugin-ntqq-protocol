@@ -21,7 +21,7 @@ export class NTQQBot implements Bot, NormalizeHost {
   // An account cannot send markdown or buttons; link cards it could, signed, but nothing builds them yet
   readonly features: readonly Feature[] = ['message.face', 'message.forward', 'message.proactive', 'guild.plain']
   status: Status
-  /** What Satori has no method for: the OneBot 11 actions (internal.ts) */
+  /** Native capability groups, plus deprecated OneBot-compatible root methods. */
   readonly internal: Internal
   private readonly selfInfo: SelfInfo
   private selfUser: NeutralResource

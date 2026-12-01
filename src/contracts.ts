@@ -1,4 +1,5 @@
 /** Type-only service contracts. Runtime consumers use injected services, never construct these implementations. */
+import type {} from './host'
 export type { default as Core } from './ntqqapi/core'
 export type { default as Store, MsgInfo } from './store'
 export type { QQProtocolInstance, QQProtocolBase } from './qqProtocol'
@@ -6,3 +7,5 @@ export type { NTFileApi, NTFriendApi, NTGroupApi, NTLoginApi, NTMsgApi, NTSystem
 export type * from './types'
 export type { Config as BotConfig, OB11Config, MilkyConfig } from './support/types'
 export type { OneBotActions } from './onebot/service'
+export type { NTQQNative } from './account'
+export type { LegacyConfig } from './support/types'

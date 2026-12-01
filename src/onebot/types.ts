@@ -352,6 +352,8 @@ export interface OB11MessageForward {
   type: OB11MessageDataType.Forward
   data: {
     id: string
+    /** get_forward_msg extension: expanded inner messages; absent if unavailable or expansion was limited. */
+    content?: OB11ForwardMessage[]
   }
 }
 

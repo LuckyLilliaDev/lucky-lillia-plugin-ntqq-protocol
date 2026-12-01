@@ -11,10 +11,9 @@ import type { SatoriEvent } from './types'
 import { NTQQBot } from './bot'
 
 export const name = 'ntqq-universal'
-// app/store appear after login. Include every service the converters, MessageEncoder, api.ts and the OneBot
-// actions behind bot.internal reach through ctx (as OneBot11Adapter.inject).
+// Account capabilities and legacy internal calls are independent of protocol adapter lifecycles.
 export const inject = [
-  'bots', 'app', 'store', 'config', 'timer', 'qqProtocol', 'ntOnebot',
+  'bots', 'app', 'store', 'config', 'timer', 'qqProtocol',
   'ntMsgApi', 'ntFileApi', 'ntFriendApi', 'ntGroupApi', 'ntUserApi', 'ntWebApi', 'ntSystemApi',
 ]
 

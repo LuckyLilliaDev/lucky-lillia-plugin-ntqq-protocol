@@ -35,7 +35,7 @@ async function createContext() {
 }
 const has = (ctx: Context, name: string) => ctx.get(name) !== undefined
 const beforeLogin = ['qqProtocol', 'ntLoginApi', 'ntSystemApi']
-const afterLogin = ['store', 'app', 'ntFriendApi', 'ntGroupApi', 'ntMsgApi', 'ntUserApi', 'ntFileApi', 'ntWebApi', 'ntOnebot']
+const afterLogin = ['store', 'app', 'ntFriendApi', 'ntGroupApi', 'ntMsgApi', 'ntUserApi', 'ntFileApi', 'ntWebApi']
 async function login(ctx: Context, uin = '10001') {
   Object.assign(ctx.get('qqProtocol')!.selfInfo, { uin, uid: 'u_' + uin, nick: 'test', online: true })
   await ctx.parallel('qq/online')
@@ -57,6 +57,8 @@ describe('standalone NTQQ plugin lifecycle', () => {
     expect(ctx.bots.size).toBe(0)
     await login(ctx)
     const bot = ctx.bots.get('ntqq:10001')!
+    expect(has(ctx, 'ntOnebot')).toBe(false)
+    expect(bot.internal?.messages).toBeDefined()
     const store = ctx.reflect._getImpl('store')
     const friends = ctx.reflect._getImpl('ntFriendApi')
     ctx.get('qqProtocol')!.selfInfo.online = false

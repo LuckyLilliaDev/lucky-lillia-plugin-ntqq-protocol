@@ -10,6 +10,7 @@ import { isDebugEnabled } from '../../support/logger'
 import { HighwayHttpSession } from '../helper/highway'
 import { MessageBuilding } from '../helper/messageBuilding'
 import { parseElements } from '../helper/messageParsing'
+import { decodeForwardReference, encodeForwardReference } from '../helper/forwardReference'
 import { InferProtoModel, InferProtoModelInput } from '@saltify/typeproto'
 
 declare module 'cordis' {
@@ -394,9 +395,36 @@ export class NTMsgApi extends Service {
   }
 
   async getForwardedMsgs(resId: string) {
-    const { pbItemList } = await this.ctx.qqProtocol.getMultiMsg(resId)
-    const top = pbItemList.find((x) => x.fileName === 'MultiMsg') ?? pbItemList[0]
-    return { msgList: filterNullable(top.buffer.msg.map(e => convertToRawMessage(Msg.Message.decode(e), this.rawPbHex(e), this.ctx.qqProtocol.selfInfo.uid))) }
+    return this.createForwardMsgReader()(resId)
+  }
+
+  /** One reader per recursive query: all items in the same archive share its download. */
+  createForwardMsgReader() {
+    const archives = new Map<string, ReturnType<typeof this.ctx.qqProtocol.getMultiMsg>>()
+    return async (resId: string) => {
+      const reference = decodeForwardReference(resId)
+      let archive = archives.get(reference.resId)
+      if (!archive) {
+        archive = this.ctx.qqProtocol.getMultiMsg(reference.resId)
+        archives.set(reference.resId, archive)
+      }
+      const { pbItemList } = await archive
+      const item = reference.fileName === undefined
+        ? pbItemList.find(x => x.fileName === 'MultiMsg') ?? pbItemList[0]
+        : pbItemList.find(x => x.fileName === reference.fileName)
+      if (!item) throw new Error(reference.fileName === undefined ? '合并转发消息包为空' : '合并转发消息包中找不到指定的内层消息')
+      const files = new Set(pbItemList.map(x => x.fileName))
+      const msgList = filterNullable(item.buffer.msg.map(e => convertToRawMessage(Msg.Message.decode(e), this.rawPbHex(e), this.ctx.qqProtocol.selfInfo.uid)))
+      for (const msg of msgList) {
+        for (const element of msg.elements) {
+          const forward = element.multiForwardMsgElement
+          if (forward && !forward.resId && forward.fileName && files.has(forward.fileName)) {
+            forward.resId = encodeForwardReference(reference.resId, forward.fileName)
+          }
+        }
+      }
+      return { msgList }
+    }
   }
 
   async uploadForwardMsgs(

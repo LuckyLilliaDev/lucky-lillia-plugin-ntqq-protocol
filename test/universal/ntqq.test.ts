@@ -51,7 +51,6 @@ let getMsgsBySeqAndCount: ReturnType<typeof vi.fn>
 let muteGroupMember: ReturnType<typeof vi.fn>
 let setGroupMemberCard: ReturnType<typeof vi.fn>
 let kickGroupMember: ReturnType<typeof vi.fn>
-let internalAction: ReturnType<typeof vi.fn>
 
 beforeEach(async () => {
   app = await createTestApp()
@@ -62,7 +61,6 @@ beforeEach(async () => {
   muteGroupMember = vi.fn(async () => ({ errorCode: 0, errorMsg: '' }))
   kickGroupMember = vi.fn(async () => ({ errorCode: 1, errorMsg: '没有权限' }))
   setGroupMemberCard = vi.fn(async () => ({ errorCode: 0, errorMsg: '' }))
-  internalAction = vi.fn(async () => ({ retcode: 0, data: null }))
   getPttUrl = vi.fn(async () => 'file:///voice.silk')
   for (const name of ['ntFriendApi', 'ntWebApi', 'ntSystemApi', 'config']) {
     await ctx.plugin(stub(name))
@@ -73,10 +71,6 @@ beforeEach(async () => {
   await ctx.plugin(stub('ntGroupApi', { muteGroupMember, kickGroupMember, setGroupMemberCard }))
   await ctx.plugin(stub('ntUserApi', { getUidByUin: async () => 'u_555' }))
   await ctx.plugin(stub('app', { sendMessage }))
-  await ctx.plugin(stub('ntOnebot', { actionMap: new Map([
-    'set_group_card', 'send_like', '_send_group_notice', 'get_group_honor_info', 'upload_group_file',
-    'delete_msg', '.handle_quick_operation', 'get_event', 'send_like_async', 'send_like_rate_limited',
-  ].map(name => [name, { handle: internalAction }])) }))
   await ctx.plugin(stub('store', {
     getMsgBySeq: () => rawMessage(),
     // A OneBot message id stands for the message it was made from
@@ -329,13 +323,13 @@ describe('bot.internal: the OneBot actions', () => {
   it('takes the OneBot parameters, resolving to the data and rejecting with the error', async () => {
     const { internal } = ctx.bots.get('ntqq:123456')!
     expect(await internal!.setGroupCard({ group_id: '987654', user_id: '555', card: '新名片' })).toBeNull()
-    expect(internalAction).toHaveBeenCalledExactlyOnceWith({ group_id: '987654', user_id: '555', card: '新名片' }, { messageFormat: 'array', debug: false })
-    internalAction.mockResolvedValueOnce({ retcode: 1, wording: '没有权限' })
+    expect(setGroupMemberCard).toHaveBeenCalledExactlyOnceWith(987654, 'u_555', '新名片')
+    setGroupMemberCard.mockResolvedValueOnce({ errorCode: 1, errorMsg: '没有权限' })
     await expect(internal!.setGroupCard({ group_id: '987654', user_id: '555', card: 'x' })).rejects.toThrow('没有权限')
   })
 
   it('takes a session.messageId where OneBot wants its message id', async () => {
     await ctx.bots.get('ntqq:123456')!.internal!.deleteMsg({ message_id: '2|987654|42' })
-    expect(internalAction).toHaveBeenCalledWith({ message_id: 1042 }, { messageFormat: 'array', debug: false })
+    expect(recallMsg).toHaveBeenCalledWith({ chatType: NT.ChatType.Group, peerUid: '987654' }, 42)
   })
 })

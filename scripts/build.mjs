@@ -21,6 +21,7 @@ const sourceFiles = parsed.fileNames.filter(file => !file.includes('/client/') &
 const program = ts.createProgram(sourceFiles, { ...parsed.options, noEmit: false, declaration: true,
   emitDeclarationOnly: true, rootDir: path.join(root, 'src'), outDir: path.join(lib, 'declarations') })
 const result = program.emit()
+await fs.copyFile(path.join(root, 'src/host.d.ts'), path.join(lib, 'declarations/host.d.ts'))
 const errors = [...ts.getPreEmitDiagnostics(program), ...result.diagnostics].filter(item => item.category === ts.DiagnosticCategory.Error)
 if (errors.length) {
   console.error(ts.formatDiagnosticsWithColorAndContext(errors, { getCanonicalFileName: file => file,
@@ -40,7 +41,7 @@ for (const relative of await fs.readdir(path.join(lib, 'declarations'), { recurs
     await fs.copyFile(source, dest)
   }
 }
-const entryPoints = { index: 'src/index.ts', api: 'src/api.ts', types: 'src/types.ts', contracts: 'src/contracts.ts' }
+const entryPoints = { index: 'src/index.ts', api: 'src/api.ts', types: 'src/types.ts', contracts: 'src/contracts.ts', native: 'src/account.ts', helpers: 'src/helpers.ts' }
 try { await fs.access(path.join(root, 'src/onebot.ts')); entryPoints.onebot = 'src/onebot.ts' } catch {}
 const backend = await build({ absWorkingDir: root, entryPoints, outdir: lib, bundle: true, splitting: true,
   format: 'esm', platform: 'node', target: 'node22', packages: 'external', sourcemap: true, metafile: true,

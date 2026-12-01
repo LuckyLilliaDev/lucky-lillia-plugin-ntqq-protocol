@@ -1,0 +1,11 @@
+/** Account-owned media and message helpers. No adapter models or transport actions. */
+export { uri2local, fetchFile, getMd5HexFromFile, getImageSize } from './support/utils/file'
+export { getTempDir } from './support/globalVars'
+export { decodeSilk } from './support/utils/audio'
+export { isSilk, isWav } from './support/utils/audioFormat'
+export { getFFmpegAddon } from './support/utils/ffmpeg'
+export { isDebugEnabled } from './support/logger'
+export { buildMusicCard, requestMusicCard } from './support/utils/musicCard'
+export type { IdMusicCardData, CustomMusicCardData } from './support/utils/musicCard'
+export { CARD_SIGN_URL } from './support/utils/sign'
+export { decodeForwardReference, encodeForwardReference } from './ntqqapi/helper/forwardReference'
