@@ -1,6 +1,6 @@
 {
   "name": "@luckylillia-dev/plugin-nt-protocol",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "type": "module",
   "description": "LuckyLillia NTQQ protocol: QR/quick login and official QQ client bridge",
   "main": "./lib/index.js",
@@ -165,12 +165,12 @@
     "registry": "https://npm.cnb.cool/luckylillia/i/-/packages/"
   },
   "optionalDependencies": {
-    "@luckylillia-dev/plugin-nt-protocol-win32-x64": "1.1.1",
-    "@luckylillia-dev/plugin-nt-protocol-darwin-x64": "1.1.1",
-    "@luckylillia-dev/plugin-nt-protocol-darwin-arm64": "1.1.1",
-    "@luckylillia-dev/plugin-nt-protocol-linux-x64-glibc": "1.1.1",
-    "@luckylillia-dev/plugin-nt-protocol-linux-arm64-glibc": "1.1.1",
-    "@luckylillia-dev/plugin-nt-protocol-linux-x64-musl": "1.1.1",
-    "@luckylillia-dev/plugin-nt-protocol-linux-arm64-musl": "1.1.1"
+    "@luckylillia-dev/plugin-nt-protocol-win32-x64": "1.1.2",
+    "@luckylillia-dev/plugin-nt-protocol-darwin-x64": "1.1.2",
+    "@luckylillia-dev/plugin-nt-protocol-darwin-arm64": "1.1.2",
+    "@luckylillia-dev/plugin-nt-protocol-linux-x64-glibc": "1.1.2",
+    "@luckylillia-dev/plugin-nt-protocol-linux-arm64-glibc": "1.1.2",
+    "@luckylillia-dev/plugin-nt-protocol-linux-x64-musl": "1.1.2",
+    "@luckylillia-dev/plugin-nt-protocol-linux-arm64-musl": "1.1.2"
   }
 }
