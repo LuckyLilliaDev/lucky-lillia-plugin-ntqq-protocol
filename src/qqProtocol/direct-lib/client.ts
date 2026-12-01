@@ -619,7 +619,13 @@ export class DirectProtocolClient extends EventEmitter {
   private handlePacket(frame: Buffer): void {
     const tArrive = Date.now()
     const d2Key = this.session?.d2Key || Buffer.alloc(16)
-    const parsed = parseServicePacket(frame, d2Key)
+    let parsed: SsoPacket | null
+    try {
+      parsed = parseServicePacket(frame, d2Key)
+    } catch (cause) {
+      this.emit('error', new Error('Failed to parse incoming packet', { cause }))
+      return
+    }
     if (!parsed) {
       this.emit('error', new Error('Failed to parse incoming packet'))
       return

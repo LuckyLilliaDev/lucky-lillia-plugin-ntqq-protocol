@@ -238,6 +238,8 @@ export function buildServicePacket(
 }
 
 export function parseServicePacket(frame: Buffer, d2Key: Buffer): SsoPacket | null {
+  // version (4), encryption (1), reserved (1), and the inclusive UIN length (4).
+  if (frame.length < 10) return null
   let offset = 0
 
   const version = frame.readInt32BE(offset); offset += 4
@@ -247,7 +249,8 @@ export function parseServicePacket(frame: Buffer, d2Key: Buffer): SsoPacket | nu
   offset += 1
 
   const uinLen = frame.readInt32BE(offset); offset += 4
-  if (uinLen > 4) offset += uinLen - 4
+  if (uinLen < 4 || uinLen - 4 > frame.length - offset) return null
+  offset += uinLen - 4
 
   const encBody = frame.subarray(offset)
 
@@ -260,8 +263,11 @@ export function parseServicePacket(frame: Buffer, d2Key: Buffer): SsoPacket | nu
       case EncryptType.EncryptEmpty:
         ssoBody = Buffer.from(teaDecrypt(encBody, EMPTY_KEY))
         break
-      default:
+      case EncryptType.NoEncrypt:
         ssoBody = Buffer.from(encBody)
+        break
+      default:
+        return null
     }
   } catch {
     return null
@@ -304,13 +310,15 @@ function parseSsoFrame12(data: Buffer): SsoPacket | null {
   if (offset + 4 > data.length) return null
   const headLen = data.readInt32BE(offset); offset += 4
   const headEnd = offset + headLen - 4
-  if (headEnd > data.length) return null
+  // Inclusive head length, sequence, return code, extra-message length and command length.
+  if (headLen < 20 || headEnd > data.length) return null
 
   const seq = data.readInt32BE(offset); offset += 4
   const retCode = data.readInt32BE(offset); offset += 4
 
   if (offset + 4 > headEnd) return null
   const extraLen = data.readInt32BE(offset); offset += 4
+  if (extraLen < 4 || extraLen - 4 > headEnd - offset) return null
   let extraMsg = ''
   if (extraLen > 4) {
     extraMsg = data.subarray(offset, offset + extraLen - 4).toString('utf8')
@@ -319,6 +327,7 @@ function parseSsoFrame12(data: Buffer): SsoPacket | null {
 
   if (offset + 4 > headEnd) return null
   const cmdLen = data.readInt32BE(offset); offset += 4
+  if (cmdLen < 4 || cmdLen - 4 > headEnd - offset) return null
   const cmd = data.subarray(offset, offset + cmdLen - 4).toString()
   offset += cmdLen - 4
 
@@ -326,6 +335,7 @@ function parseSsoFrame12(data: Buffer): SsoPacket | null {
 
   if (offset + 4 > data.length) return null
   const bodyLen = data.readInt32BE(offset); offset += 4
+  if (bodyLen < 4 || bodyLen - 4 > data.length - offset) return null
   let payload = Buffer.from(data.subarray(offset, offset + bodyLen - 4))
 
   // zlib magic: 0x78 0x01/0x9C/0xDA
