@@ -90,40 +90,7 @@
         "arg": "--ntqq-hook-mode",
         "env": "NTQQ_HOOK_MODE"
       }
-    ],
-    "native": {
-      "registry": "https://npm.cnb.cool/luckylillia/i/-/packages/",
-      "targets": {
-        "win32-x64": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-win32-x64",
-          "directory": "win-x64"
-        },
-        "darwin-x64": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-darwin-x64",
-          "directory": "darwin-x64"
-        },
-        "darwin-arm64": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-darwin-arm64",
-          "directory": "darwin-arm64"
-        },
-        "linux-x64-glibc": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-linux-x64-glibc",
-          "directory": "linux-x64-glibc"
-        },
-        "linux-arm64-glibc": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-linux-arm64-glibc",
-          "directory": "linux-arm64-glibc"
-        },
-        "linux-x64-musl": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-linux-x64-musl",
-          "directory": "linux-x64-musl"
-        },
-        "linux-arm64-musl": {
-          "package": "@luckylillia-dev/plugin-nt-protocol-linux-arm64-musl",
-          "directory": "linux-arm64-musl"
-        }
-      }
-    }
+    ]
   },
   "exports": {
     ".": {

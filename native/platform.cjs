@@ -2,6 +2,15 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createRequire } = require('node:module')
+const { TARGETS } = require('./production/targets.cjs')
+
+// Binary directories are an implementation detail of this plugin. npm sees only standard optional dependencies.
+function platformPackages(pkg) {
+  return Object.fromEntries(Object.entries(TARGETS).map(([directory, target]) => {
+    const key = [target.platform, target.arch, target.libc].filter(Boolean).join('-')
+    return [key, { package: pkg.name + '-' + key, directory }]
+  }).filter(([, target]) => Object.hasOwn(pkg.optionalDependencies || {}, target.package)))
+}
 
 function platformKey(runtime = process) {
   let key = `${runtime.platform}-${runtime.arch}`
@@ -18,7 +27,7 @@ function platformKey(runtime = process) {
 function resolveNativeRoot(pluginRoot, bundledRoot, runtime = process) {
   const pkg = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'package.json'), 'utf8'))
   const key = platformKey(runtime)
-  const target = pkg.llbot?.native?.targets?.[key]
+  const target = platformPackages(pkg)[key]
   if (!target) throw new Error(`${pkg.name}: unsupported native platform ${key}`)
   if (fs.existsSync(path.join(bundledRoot, target.directory, 'build.json'))) return bundledRoot
   const expected = pkg.optionalDependencies?.[target.package]
@@ -35,4 +44,4 @@ function resolveNativeRoot(pluginRoot, bundledRoot, runtime = process) {
   }
 }
 
-module.exports = { platformKey, resolveNativeRoot }
+module.exports = { platformKey, platformPackages, resolveNativeRoot }

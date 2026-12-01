@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { verifyPlatforms } from './platform-packages.mjs'
+import { platformPackages, verifyPlatforms } from './platform-packages.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repository = 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol'
@@ -85,10 +85,10 @@ function inspectTarball(file, pkg, pack) {
         || entry.path.startsWith('lib/') || entry.path.startsWith('assets/') || entry.path.startsWith('native/production/') || entry.path === 'native/platform.cjs',
       'Unexpected published file: ' + entry.path)
     }
-    assert.deepEqual(Object.values(pkg.llbot.native.targets).map(target => target.directory).sort(), [...targets].sort())
+    assert.deepEqual(Object.values(platformPackages(pkg)).map(target => target.directory).sort(), [...targets].sort())
     const nativeFiles = ['native/platform.cjs', 'native/production/loader.cjs', 'native/production/targets.cjs', 'native/production/index.d.ts']
     assert.deepEqual(pack.files.filter(file => file.path.startsWith('native/')).map(file => file.path).sort(), nativeFiles.sort())
-    for (const target of Object.values(pkg.llbot.native.targets)) assert.equal(pkg.optionalDependencies[target.package], pkg.version)
+    for (const target of Object.values(platformPackages(pkg))) assert.equal(pkg.optionalDependencies[target.package], pkg.version)
     assert.ok(!pack.files.some(file => /\.(?:node|dll|so|dylib)$/.test(file.path)), 'Main package must not contain platform binaries')
     assert.ok(readFileSync(file).length < 100_000_000, 'Main package exceeds CNB limit')
     console.log('Verified backend, WebUI, declarations and split native dependencies')
