@@ -1,15 +1,18 @@
 {
   "name": "@luckylillia-dev/plugin-nt-protocol",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
   "description": "LuckyLillia NTQQ protocol: QR/quick login and official QQ client bridge",
   "main": "./lib/index.js",
   "files": [
     "lib",
     "assets",
-    "native/production",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "native/platform.cjs",
+    "native/production/loader.cjs",
+    "native/production/targets.cjs",
+    "native/production/index.d.ts"
   ],
   "author": {
     "name": "LuckyLillia",
@@ -87,7 +90,40 @@
         "arg": "--ntqq-hook-mode",
         "env": "NTQQ_HOOK_MODE"
       }
-    ]
+    ],
+    "native": {
+      "registry": "https://npm.cnb.cool/luckylillia/i/-/packages/",
+      "targets": {
+        "win32-x64": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-win32-x64",
+          "directory": "win-x64"
+        },
+        "darwin-x64": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-darwin-x64",
+          "directory": "darwin-x64"
+        },
+        "darwin-arm64": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-darwin-arm64",
+          "directory": "darwin-arm64"
+        },
+        "linux-x64-glibc": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-linux-x64-glibc",
+          "directory": "linux-x64-glibc"
+        },
+        "linux-arm64-glibc": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-linux-arm64-glibc",
+          "directory": "linux-arm64-glibc"
+        },
+        "linux-x64-musl": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-linux-x64-musl",
+          "directory": "linux-x64-musl"
+        },
+        "linux-arm64-musl": {
+          "package": "@luckylillia-dev/plugin-nt-protocol-linux-arm64-musl",
+          "directory": "linux-arm64-musl"
+        }
+      }
+    }
   },
   "exports": {
     ".": {
@@ -160,5 +196,14 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://npm.cnb.cool/luckylillia/i/-/packages/"
+  },
+  "optionalDependencies": {
+    "@luckylillia-dev/plugin-nt-protocol-win32-x64": "1.1.1",
+    "@luckylillia-dev/plugin-nt-protocol-darwin-x64": "1.1.1",
+    "@luckylillia-dev/plugin-nt-protocol-darwin-arm64": "1.1.1",
+    "@luckylillia-dev/plugin-nt-protocol-linux-x64-glibc": "1.1.1",
+    "@luckylillia-dev/plugin-nt-protocol-linux-arm64-glibc": "1.1.1",
+    "@luckylillia-dev/plugin-nt-protocol-linux-x64-musl": "1.1.1",
+    "@luckylillia-dev/plugin-nt-protocol-linux-arm64-musl": "1.1.1"
   }
 }

@@ -94,3 +94,6 @@ const nativeRoot = path.join(root, 'native/production')
 const native = require(path.join(nativeRoot, 'loader.cjs')).inspectBundle(nativeRoot, { allTargets: true })
 if (native.manifest.variant !== 'production') throw new Error('Only production native artifacts may be published')
 console.log('Built NTQQ protocol, public APIs, WebUI and validated native artifacts')
+
+const { stagePlatformPackages } = await import('./platform-packages.mjs')
+stagePlatformPackages()

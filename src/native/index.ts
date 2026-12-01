@@ -23,8 +23,14 @@ export function getNativeAddon(): NativeAddon {
   const variant = isDevMode() ? 'development' : 'production'
   const here = path.dirname(fileURLToPath(import.meta.url))
   const candidates = [path.join(here, '../native', variant), path.join(here, '../../native', variant)]
-  const root = candidates.find(dir => existsSync(path.join(dir, 'loader.cjs')))
-  if (!root) throw new Error(`缺少 NTQQ 插件的 ${variant} 原生包；请重新安装插件，源码开发时在 LuckyLillia.node 执行 sync:plugin 后重新构建插件。查找位置：${candidates.join(', ')}`)
+  const bundledRoot = candidates.find(dir => existsSync(path.join(dir, 'loader.cjs')))
+  if (!bundledRoot) throw new Error(`缺少 NTQQ 插件的 ${variant} 原生包；请重新安装插件，源码开发时在 LuckyLillia.node 执行 sync:plugin 后重新构建插件。查找位置：${candidates.join(', ')}`)
+  const pluginRoot = path.resolve(bundledRoot, '../..')
+  const selectorPath = path.join(pluginRoot, 'native/platform.cjs')
+  delete requireNative.cache[selectorPath]
+  const selector = requireNative(selectorPath)
+  // Development authorization artifacts must never fall back to a production npm package.
+  const root = variant === 'development' ? bundledRoot : selector.resolveNativeRoot(pluginRoot, bundledRoot)
   const loader = requireNative(path.join(root, 'loader.cjs'))
   if (loader.inspectBundle(root).manifest.variant !== variant) throw new Error('Native bundle authorization variant mismatch')
   const loaded = loader.loadNative(root, { cacheDir: path.join(tmpdir(), 'lucky-lillia-node') }) as NativeAddon

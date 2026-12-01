@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { verifyPlatforms } from './platform-packages.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repository = 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol'
@@ -82,20 +82,16 @@ function inspectTarball(file, pkg, pack) {
     }
     for (const entry of pack.files) {
       assert.ok(['package.json', 'README.md', 'LICENSE'].includes(entry.path)
-        || entry.path.startsWith('lib/') || entry.path.startsWith('assets/') || entry.path.startsWith('native/production/'),
+        || entry.path.startsWith('lib/') || entry.path.startsWith('assets/') || entry.path.startsWith('native/production/') || entry.path === 'native/platform.cjs',
       'Unexpected published file: ' + entry.path)
     }
-    const nativeRoot = path.join(packedRoot, 'native/production')
-    const manifest = json(path.join(nativeRoot, 'manifest.json'))
-    assert.equal(manifest.variant, 'production')
-    assert.deepEqual(Object.keys(manifest.targets).sort(), [...targets].sort(), 'All production platforms must be included')
-    const nativeFiles = ['manifest.json', ...Object.keys(manifest.files)].map(file => 'native/production/' + file).sort()
-    assert.deepEqual(pack.files.filter(file => file.path.startsWith('native/production/')).map(file => file.path).sort(),
-      nativeFiles, 'Native bundle files differ from its manifest')
-    // inspectBundle only hashes/validates files; it never loads a .node or launches QQ.
-    const require = createRequire(import.meta.url)
-    require(path.join(nativeRoot, 'loader.cjs')).inspectBundle(nativeRoot, { allTargets: true })
-    console.log('Verified backend, WebUI, declarations and all seven production native targets')
+    assert.deepEqual(Object.values(pkg.llbot.native.targets).map(target => target.directory).sort(), [...targets].sort())
+    const nativeFiles = ['native/platform.cjs', 'native/production/loader.cjs', 'native/production/targets.cjs', 'native/production/index.d.ts']
+    assert.deepEqual(pack.files.filter(file => file.path.startsWith('native/')).map(file => file.path).sort(), nativeFiles.sort())
+    for (const target of Object.values(pkg.llbot.native.targets)) assert.equal(pkg.optionalDependencies[target.package], pkg.version)
+    assert.ok(!pack.files.some(file => /\.(?:node|dll|so|dylib)$/.test(file.path)), 'Main package must not contain platform binaries')
+    assert.ok(readFileSync(file).length < 100_000_000, 'Main package exceeds CNB limit')
+    console.log('Verified backend, WebUI, declarations and split native dependencies')
   } finally {
     // mkdtemp guarantees a new child of this known temporary root.
     assert.equal(path.dirname(directory), path.resolve(tmpdir()))
@@ -252,6 +248,7 @@ async function main() {
   assert.ok(['pack', 'verify'].includes(command) && output,
     'Usage: node scripts/release.mjs metadata|available|pack <directory>|verify <directory>|published <directory>')
   const directory = path.resolve(output)
+  verifyPlatforms(directory)
   const [pack] = json(path.join(directory, 'pack.json'))
   assert.equal(pack.name, pkg.name)
   assert.equal(pack.version, pkg.version)

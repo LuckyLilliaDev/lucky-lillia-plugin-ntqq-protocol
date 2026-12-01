@@ -60,7 +60,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/plugin-release"
           npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/plugin-release" > "$RUNNER_TEMP/plugin-release/pack.json"
+          node scripts/platform-packages.mjs pack "$RUNNER_TEMP/plugin-release"
           node scripts/release.mjs pack "$RUNNER_TEMP/plugin-release"
+          node test/platform-packages.mjs "$RUNNER_TEMP/plugin-release"
+          node test/npm-platform-selection.mjs "$RUNNER_TEMP/plugin-release"
 
       - name: Upload checked package
         uses: actions/upload-artifact@v7
@@ -100,17 +103,14 @@ jobs:
         run: |
           node scripts/release.mjs metadata
           node scripts/release.mjs verify "$RUNNER_TEMP/plugin-release"
-          node scripts/release.mjs available
       - name: Publish the checked tarball to CNB
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-          PACKAGE_TARBALL: ${{ steps.release.outputs.tarball }}
-          RELEASE_CHANNEL: ${{ steps.release.outputs.npm_tag }}
         run: |
           test -n "$CNB_TOKEN" || { echo 'Missing organization secret CNB_TOKEN'; exit 1; }
           export NODE_AUTH_TOKEN="$CNB_TOKEN"
-          npm publish "$PACKAGE_TARBALL" --ignore-scripts --provenance=false \
-            --registry=https://npm.cnb.cool/luckylillia/i/-/packages/ --tag "$RELEASE_CHANNEL" --access public
+          node scripts/platform-packages.mjs publish "$RUNNER_TEMP/plugin-release"
+          node scripts/platform-packages.mjs publish-main "$RUNNER_TEMP/plugin-release"
       - name: Verify anonymous CNB metadata and package download
         env:
           SOURCE_RELEASE_RUN_ID: ${{ github.run_id }}
@@ -140,11 +140,15 @@ jobs:
       - name: Verify original publication
         env:
           SOURCE_RELEASE_RUN_ID: ${{ inputs.verify_run_id }}
-        run: node scripts/verify-cnb-release.mjs "$RUNNER_TEMP/plugin-release"
+        run: |
+          if [ -f "$RUNNER_TEMP/plugin-release/platform-packages.json" ]; then
+            node scripts/platform-packages.mjs published "$RUNNER_TEMP/plugin-release"
+          fi
+          node scripts/verify-cnb-release.mjs "$RUNNER_TEMP/plugin-release"
 
   publish-github:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, publish-cnb]
     if: ${{ github.event_name != 'workflow_dispatch' || !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
