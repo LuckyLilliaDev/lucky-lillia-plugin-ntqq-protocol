@@ -116,6 +116,21 @@ async function decodeElement(ctx: Context, data: NT.RawMessage, quoted = false) 
     } else if (v.videoElement) {
       const src = await ctx.ntFileApi.getVideoUrl(v.videoElement.fileUuid, data.chatType === NT.ChatType.Group)
       buffer.push(h.video(src))
+    } else if (v.fileElement) {
+      // No address here, as with OneBot: it costs a request and expires. `id` gets one when it is wanted, through
+      // bot.internal.getGroupFileUrl({ group_id, file_id }) or getPrivateFileUrl({ file_id })
+      const { fileUuid, fileName, fileSize, fileMd5 } = v.fileElement
+      ctx.store.addFileCache({
+        msgTime: +data.msgTime,
+        peerUid: data.peerUid,
+        chatType: data.chatType,
+        elementType: v.elementType,
+        fileName,
+        fileUuid,
+        fileSize: String(fileSize),
+        md5HexStr: fileMd5,
+      })
+      buffer.push(h('file', { id: fileUuid, title: fileName, size: Number(fileSize) }))
     } else if (v.marketFaceElement) {
       const { emojiId, imageWidth, imageHeight } = v.marketFaceElement
       const dir = emojiId.substring(0, 2)
