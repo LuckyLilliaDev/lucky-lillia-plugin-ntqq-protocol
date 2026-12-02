@@ -6,7 +6,7 @@
   },
   "variant": "production",
   "target": "aarch64-unknown-linux-gnu",
-  "buildId": "7fc03712-b13b-4b6e-85fb-b26a16f10b79",
+  "buildId": "3921a697-a3ac-4f87-9f4c-f7d5fc80595b",
   "profile": "release",
   "protection": {
     "kind": "vmprotect",
@@ -58,11 +58,11 @@
         "abi": 1,
         "rustVersion": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "targetSpecSha256": "7b25a528839cb3a3f0705030c3b228ee5166ffa7dcdee680d3903f86562d7402",
-        "functionPrefixes": 5885,
-        "narrowedTables": 1841
+        "functionPrefixes": 5889,
+        "narrowedTables": 1843
       }
     },
-    "sourceSha256": "0397bccf7d2796b5bf0c54753a12945e5156b2cba99d42f7e5a03304103b8aec",
+    "sourceSha256": "6ba66bb9044fcc2cc48525302558660b0aca8bbad05c14ce495b2684b9c5bf64",
     "profileSha256": "2f65aabc78c54974b88c4abf826a41b1430dd1e1a5480c8a26e9678110910218",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "aarch64-unknown-linux-gnu",
@@ -96,11 +96,11 @@
         "abi": 1,
         "rustVersion": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "targetSpecSha256": "7b25a528839cb3a3f0705030c3b228ee5166ffa7dcdee680d3903f86562d7402",
-        "functionPrefixes": 893,
-        "narrowedTables": 135
+        "functionPrefixes": 903,
+        "narrowedTables": 137
       }
     },
-    "sourceSha256": "0de11292695ef4bdec7d3392d2451d86e987144386867e49da23fbe19732e346",
+    "sourceSha256": "e2af5d2c5fbc51264e020227a565c501fbc27cb1e79e40fd97f021e47fc19f6a",
     "profileSha256": "cc1861ac4424b63e2dd23ab6bac9c77bbc5a6e08aae32932422bc8961ac4ed3c",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "aarch64-unknown-linux-gnu",
@@ -117,7 +117,7 @@
     ]
   },
   "files": {
-    "LuckyLillia.NTQQ.node": "12caf60790a9c01b6adecd4f349b4ea1836a979039cd84787095d3ba29368917",
-    "libpmhq.so": "db25537228b4b95043d6db86788eeb9b3dc299507fa0adb5856e9472cc14d413"
+    "LuckyLillia.NTQQ.node": "58c7e457db9f5838026a960286267a41f7988757f24aab3721141dd401f0b165",
+    "libpmhq.so": "25ee1874ed1252de19f8c6dd163546adefb6184825223c1608dbe7bb674552c9"
   }
 }

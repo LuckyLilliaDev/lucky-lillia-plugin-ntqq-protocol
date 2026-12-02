@@ -102,6 +102,12 @@ function inspectBundle(root, { target = detectTarget(), allTargets = false } = {
     const sidecarValid = metadata.sidecar === null ? spec.sidecarOptional === true : metadata.sidecar === spec.sidecar
     const expectedFiles = metadata.sidecar ? ['LuckyLillia.NTQQ.node', spec.sidecar] : ['LuckyLillia.NTQQ.node']
     if (metadata.sidecarProtection && (!metadata.sidecar || spec.platform !== 'linux')) fail('Invalid sidecar protection for ' + name)
+    if (metadata.preload != null) {
+      if (spec.libc !== 'musl' || metadata.preload !== 'libpmhq-preload.so' || !metadata.sidecarProtection) {
+        fail('Invalid musl preload bridge for ' + name)
+      }
+      expectedFiles.push(metadata.preload)
+    }
     for (const [field, protection] of [['runtime', metadata.protection], ['sidecarRuntime', metadata.sidecarProtection]]) {
       const runtime = metadata[field]
       if (runtime != null) {

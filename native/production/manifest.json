@@ -18,40 +18,40 @@
       "buildId": "1d0fe48c-4b48-48dd-aa36-d7e8c56dff9d",
       "metadataSha256": "3cf304a422f02afc4bf1fa0d7507bbc1c5f013cda12c05a2fea9b9d97422762c"
     },
-    "linux-arm64-glibc": {
-      "target": "aarch64-unknown-linux-gnu",
-      "directory": "linux-arm64-glibc",
-      "buildId": "7fc03712-b13b-4b6e-85fb-b26a16f10b79",
-      "metadataSha256": "d34dcd3a1892e9397c742743b0d73e03194cf7549a4242e8a31f831ecbb74de6"
-    },
-    "linux-arm64-musl": {
-      "target": "aarch64-unknown-linux-musl",
-      "directory": "linux-arm64-musl",
-      "buildId": "5ad0d2b2-999b-4c33-aa08-9b8bbcbe00d4",
-      "metadataSha256": "ef3b3789bc5f372f59d20eac19b3e5b8a763effa4fe187f0cafe2c1cb98f1399"
-    },
-    "linux-x64-glibc": {
-      "target": "x86_64-unknown-linux-gnu",
-      "directory": "linux-x64-glibc",
-      "buildId": "60001ef2-5472-40f0-adb5-a8b3dc73d51a",
-      "metadataSha256": "2a5ddd757a0e006d14ad84d2c9d1317c4a83c7fc457eabcb707aff44432cccec"
-    },
-    "linux-x64-musl": {
-      "target": "x86_64-unknown-linux-musl",
-      "directory": "linux-x64-musl",
-      "buildId": "1420115a-3122-4ed9-a0e9-2039d8774f31",
-      "metadataSha256": "a0470b2508549948d4dbb0ab7d1f1ca2d5a0736e0652f3136a182f04b957595c"
-    },
     "win-x64": {
       "target": "x86_64-pc-windows-msvc",
       "directory": "win-x64",
       "buildId": "29247326-0c9d-40ae-930a-90e676b379f9",
       "metadataSha256": "3b3d024accbcac94f38e78db81cfc804012fece398c5ca8a114612c2ceeae8fe"
+    },
+    "linux-x64-glibc": {
+      "target": "x86_64-unknown-linux-gnu",
+      "directory": "linux-x64-glibc",
+      "buildId": "23656c32-7a70-4d59-a4d7-fe5f3063e99f",
+      "metadataSha256": "4b8d6d4ee35f28bb63621d7d905cfe5e43d55a40963a8c5a4ef78f409337f729"
+    },
+    "linux-arm64-glibc": {
+      "target": "aarch64-unknown-linux-gnu",
+      "directory": "linux-arm64-glibc",
+      "buildId": "3921a697-a3ac-4f87-9f4c-f7d5fc80595b",
+      "metadataSha256": "54d0e7c9c7759c8d1af54bc056439e24a3f8cff95a63608dd08648ed37c9986b"
+    },
+    "linux-x64-musl": {
+      "target": "x86_64-unknown-linux-musl",
+      "directory": "linux-x64-musl",
+      "buildId": "4826221d-bfc1-4d85-b218-00378c10640a",
+      "metadataSha256": "c4cd3a7561ee9a0b0a4cf348494ecf01783295077c1578d446cb6bdfc53be91e"
+    },
+    "linux-arm64-musl": {
+      "target": "aarch64-unknown-linux-musl",
+      "directory": "linux-arm64-musl",
+      "buildId": "09e8b30a-bb53-4a90-811b-fd7b2acff03d",
+      "metadataSha256": "396e3376c50e8005274a6b3f2153353cf2bb25cc3bff95a44fa085ca681dde3a"
     }
   },
   "files": {
     "index.js": "ae270f6519cd59644d97bf3cb15df53c2e1d307007dd60429a45e6407b1f6b75",
-    "loader.cjs": "85fdbb91aa37907b1d4bf657da41e9e169aef69afb6ef8b343dcfc13a9e1ed93",
+    "loader.cjs": "4030b537b4ba94042325346055685ebf64a4a0bb6d212944f4f0de986dc0647a",
     "targets.cjs": "5f7d5b0fd61381666a1be3bf075123afad029381fa06e122f189c725e0738ace",
     "index.d.ts": "9f69cd30339c13bed1d817a976a7218a8bef4886fa8ba614bc33d21fe3deca75",
     "package.json": "b5d9c2e41d518189f085aa34108708ea8ed145852a6edbf6d18e8198b0fc8610",
@@ -61,23 +61,25 @@
     "darwin-x64/LuckyLillia.NTQQ.node": "48e188223adf3af6af339c0c5a823b22486ab925a3395a74ac26f885e7cb6954",
     "darwin-x64/libpmhq.dylib": "85eaa8582a79cfe1da30d5492a1bb46032c0daeef1dd13b584937707c081f0d5",
     "darwin-x64/build.json": "3cf304a422f02afc4bf1fa0d7507bbc1c5f013cda12c05a2fea9b9d97422762c",
-    "linux-arm64-glibc/LuckyLillia.NTQQ.node": "12caf60790a9c01b6adecd4f349b4ea1836a979039cd84787095d3ba29368917",
-    "linux-arm64-glibc/libpmhq.so": "db25537228b4b95043d6db86788eeb9b3dc299507fa0adb5856e9472cc14d413",
-    "linux-arm64-glibc/build.json": "d34dcd3a1892e9397c742743b0d73e03194cf7549a4242e8a31f831ecbb74de6",
-    "linux-arm64-musl/LuckyLillia.NTQQ.node": "055f24881bf832f42bf1c01cd6e8f556f5ab46fdb10de88181fdb41ced47cb1f",
-    "linux-arm64-musl/libpmhq.so": "578e4d9905b9522e7946355b51f557409c1080f1ebea45bc04847fc69d359e4f",
-    "linux-arm64-musl/liblucky_vmp_7d1873df4edf409d8457078e06eb0f6a.so": "0965401938bf6e0d00dce1f096c44358ad0ed6117d1702ffb96d60bb9dfa57bd",
-    "linux-arm64-musl/liblucky_vmp_f62ed2455c6e45c8a2a40ef9f53531f5.so": "b4a63ea6c29fd7c5fb64b86c828de74cec805890a8cb51ecfc4bb0604f9f4fcb",
-    "linux-arm64-musl/build.json": "ef3b3789bc5f372f59d20eac19b3e5b8a763effa4fe187f0cafe2c1cb98f1399",
-    "linux-x64-glibc/LuckyLillia.NTQQ.node": "d94e00f70d7fc73afacc519a58fb83392ab2d6106044917aea61d0a72ae7359d",
-    "linux-x64-glibc/libpmhq.so": "fd4326df9267842f9587f4572cf8c904faba1ab088e90e6d63114387c512f56f",
-    "linux-x64-glibc/build.json": "2a5ddd757a0e006d14ad84d2c9d1317c4a83c7fc457eabcb707aff44432cccec",
-    "linux-x64-musl/LuckyLillia.NTQQ.node": "6ddc726b03b9f77b18156d85a4f574241cc2d734fb38d961e33a43949ba488bd",
-    "linux-x64-musl/libpmhq.so": "6b833cea7d1357e8b1dce3899565145299207c451faa47ad3f6f95ae00139678",
-    "linux-x64-musl/liblucky_vmp_c0dc2e64e21444c3a188d406c4baa757.so": "c20e4eedca2c74c17cc8e2f5916f08b5b507bb2690a8129e4154745de273af0c",
-    "linux-x64-musl/liblucky_vmp_d04b435af0614e10a2d7fe8d078e3b6f.so": "607674750eb1b9f050bcdd7bf6920b1ea023c10a9f8071bc6dd4c278e290304a",
-    "linux-x64-musl/build.json": "a0470b2508549948d4dbb0ab7d1f1ca2d5a0736e0652f3136a182f04b957595c",
     "win-x64/LuckyLillia.NTQQ.node": "df9629628978f1772c19dce2ff69a851f96a8b45a6e52654314a927ac619542e",
-    "win-x64/build.json": "3b3d024accbcac94f38e78db81cfc804012fece398c5ca8a114612c2ceeae8fe"
+    "win-x64/build.json": "3b3d024accbcac94f38e78db81cfc804012fece398c5ca8a114612c2ceeae8fe",
+    "linux-x64-glibc/LuckyLillia.NTQQ.node": "6ece3f814cc982b05b8450895e718248963631ae840de640c481de0092ac9996",
+    "linux-x64-glibc/libpmhq.so": "725a7da534243d3936e4cde6b2d03147dee19588057cba442f34c4a23a509d47",
+    "linux-x64-glibc/build.json": "4b8d6d4ee35f28bb63621d7d905cfe5e43d55a40963a8c5a4ef78f409337f729",
+    "linux-arm64-glibc/LuckyLillia.NTQQ.node": "58c7e457db9f5838026a960286267a41f7988757f24aab3721141dd401f0b165",
+    "linux-arm64-glibc/libpmhq.so": "25ee1874ed1252de19f8c6dd163546adefb6184825223c1608dbe7bb674552c9",
+    "linux-arm64-glibc/build.json": "54d0e7c9c7759c8d1af54bc056439e24a3f8cff95a63608dd08648ed37c9986b",
+    "linux-x64-musl/libpmhq-preload.so": "9cb7facaf9fcf751dddb3ddd5316eae14e55be9a9ea4b2c40bf247c99abba6b2",
+    "linux-x64-musl/LuckyLillia.NTQQ.node": "a16cd567b13c62df1fc4ad25d0ee7bbc83ebb1079f1ff92d8ebb11bd99c32222",
+    "linux-x64-musl/libpmhq.so": "ce21a5fa24d98a021730f7dfe21888fd8631926271253fb14c5fe0e9a6f1b64c",
+    "linux-x64-musl/liblucky_vmp_31ca617320cc4eb289e3f33bb4d79aea.so": "a0c5c2b53569140f745ea831db55da4b98100d7d3bfc1c0975212e8e02ffa808",
+    "linux-x64-musl/liblucky_vmp_6cf7ac0ca916498592b39bf34d86dc42.so": "a772b4541abd2dccb07ca01c3d21d0de976c466e8f58026e6263198f033f8462",
+    "linux-x64-musl/build.json": "c4cd3a7561ee9a0b0a4cf348494ecf01783295077c1578d446cb6bdfc53be91e",
+    "linux-arm64-musl/libpmhq-preload.so": "f238869a106b72bd0f65142c90c2f346c9ea2e9e16a7299412757d3d52860250",
+    "linux-arm64-musl/LuckyLillia.NTQQ.node": "2be23e86ac8a71cfc3a9f050d6f962607c31a07629f22be96f2e83dfee3c82c5",
+    "linux-arm64-musl/libpmhq.so": "5febdaba47e9fa7806c40cfd107dbf80f6948776cb4431390b626113ea3b0fad",
+    "linux-arm64-musl/liblucky_vmp_7feea6be393140e6a3adb45c82a0a3e6.so": "db822b9c56519174757f9008ba5b7e943a6b9d6a1f49da1284622a38670fd2fd",
+    "linux-arm64-musl/liblucky_vmp_615a89a61ce84a3bb8ab0106ebe8780a.so": "add809a83a33823e0544713d3cd9960c74626928a5bfd2cf7c78ca7384a5d07b",
+    "linux-arm64-musl/build.json": "396e3376c50e8005274a6b3f2153353cf2bb25cc3bff95a44fa085ca681dde3a"
   }
 }

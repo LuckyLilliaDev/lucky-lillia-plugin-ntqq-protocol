@@ -6,7 +6,7 @@
   },
   "variant": "production",
   "target": "x86_64-unknown-linux-gnu",
-  "buildId": "60001ef2-5472-40f0-adb5-a8b3dc73d51a",
+  "buildId": "23656c32-7a70-4d59-a4d7-fe5f3063e99f",
   "profile": "release",
   "protection": {
     "kind": "vmprotect",
@@ -52,7 +52,7 @@
     },
     "exportsPreserved": true,
     "sdkImportsRemoved": true,
-    "sourceSha256": "40ea2324a0d3e865861574119330e9b6ffdce2d5b2686c74bc9fa40acd141abd",
+    "sourceSha256": "71792a6db31ef4dc02e4ee64c27a4399e11534c3c69dae42f06443dca4f1d8c9",
     "profileSha256": "2f65aabc78c54974b88c4abf826a41b1430dd1e1a5480c8a26e9678110910218",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "x86_64-unknown-linux-gnu",
@@ -80,7 +80,7 @@
     },
     "exportsPreserved": true,
     "sdkImportsRemoved": true,
-    "sourceSha256": "f7086b93789b91627b5f464cb541398ece45ec4d8bdada1bae53bde448695aa2",
+    "sourceSha256": "5040a4e9ef681710c6c0ed394d3166b0c073fe2a71f8af10069433a8ecace6a9",
     "profileSha256": "cc1861ac4424b63e2dd23ab6bac9c77bbc5a6e08aae32932422bc8961ac4ed3c",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "x86_64-unknown-linux-gnu",
@@ -97,7 +97,7 @@
     ]
   },
   "files": {
-    "LuckyLillia.NTQQ.node": "d94e00f70d7fc73afacc519a58fb83392ab2d6106044917aea61d0a72ae7359d",
-    "libpmhq.so": "fd4326df9267842f9587f4572cf8c904faba1ab088e90e6d63114387c512f56f"
+    "LuckyLillia.NTQQ.node": "6ece3f814cc982b05b8450895e718248963631ae840de640c481de0092ac9996",
+    "libpmhq.so": "725a7da534243d3936e4cde6b2d03147dee19588057cba442f34c4a23a509d47"
   }
 }
