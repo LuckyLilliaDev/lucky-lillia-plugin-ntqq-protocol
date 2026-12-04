@@ -18,16 +18,16 @@ export function isFFmpegUnavailableError(error: unknown): error is FFmpegUnavail
   return !!error && typeof error === 'object' && 'code' in error && error.code === 'FFMPEG_PLUGIN_MISSING'
 }
 
-let active: { api: FFmpegAPI } | undefined
+const bindings = new Set<{ api: FFmpegAPI }>()
 
 /** Bridges the optional service to existing media helpers used by separately updated builtin packages. */
 export function installFFmpegBridge(ctx: Context): void {
   ctx.inject(['ffmpeg'], scope => {
     const binding = { api: scope.ffmpeg }
     scope.effect(() => {
-      active = binding
+      bindings.add(binding)
       return () => {
-        if (active === binding) active = undefined
+        bindings.delete(binding)
       }
     })
   })
@@ -35,7 +35,11 @@ export function installFFmpegBridge(ctx: Context): void {
 
 /** No native module is imported by the host. Availability follows the external plugin's lifecycle. */
 export function tryGetFFmpegAddon(ctx?: Context): FFmpegAPI | undefined {
-  return ctx?.get('ffmpeg') ?? active?.api
+  const direct = ctx?.get('ffmpeg')
+  if (direct) return direct
+  let latest: FFmpegAPI | undefined
+  for (const binding of bindings) latest = binding.api
+  return latest
 }
 
 export function getFFmpegAddon(ctx?: Context): FFmpegAPI {

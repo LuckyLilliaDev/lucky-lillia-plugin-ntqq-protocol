@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { Context } from 'cordis'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Unmock globalVars so we test the real storage resolution and migration logic.
@@ -9,6 +10,7 @@ vi.unmock('../../src/support/globalVars')
 const { getDbDir, getHostDataDir, getTempDir, initPluginStorage, migrateLegacyProtocolData } = await import('../../src/support/globalVars')
 const { decodeSilk, encodeSilk } = await import('../../src/support/utils/audio')
 const { uri2local } = await import('../../src/support/utils/file')
+const { installFFmpegBridge, tryGetFFmpegAddon } = await import('../../src/support/utils/ffmpeg')
 
 describe('plugin-nt-protocol storage', () => {
   let root: string
@@ -106,5 +108,24 @@ describe('plugin-nt-protocol storage', () => {
     expect(local.success).toBe(true)
     expect(path.dirname(local.path)).toBe(tempDir)
     expect(existsSync(local.path)).toBe(true)
+  })
+
+  it('keeps the FFmpeg bridge active while any registered scope remains alive', async () => {
+    const ctx = new Context()
+    const api = { silkVersion: () => '1.0.9' } as any
+    ctx.provide('ffmpeg', api)
+    try {
+      const primary = await ctx.plugin(scope => { installFFmpegBridge(scope) })
+      const secondary = await ctx.plugin(scope => { installFFmpegBridge(scope) })
+      expect(tryGetFFmpegAddon()).toBe(api)
+
+      await secondary.dispose()
+      expect(tryGetFFmpegAddon()).toBe(api)
+
+      await primary.dispose()
+      expect(tryGetFFmpegAddon()).toBeUndefined()
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 })
