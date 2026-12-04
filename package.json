@@ -132,6 +132,7 @@
   "dependencies": {
     "@cordisjs/plugin-database": "^4.2.0",
     "@cordisjs/plugin-database-sqlite": "^5.2.0",
+    "@cordisjs/sql-utils": "6.2.0",
     "@saltify/typeproto": "^0.4.1",
     "@satorijs/element": "^3.2.0",
     "@satorijs/protocol": "^1.7.0",
