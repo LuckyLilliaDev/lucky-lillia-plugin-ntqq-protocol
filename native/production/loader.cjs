@@ -152,16 +152,26 @@ function copyTarget(bundle, cacheDir) {
   const addonName = cachedAddonName(metadata)
   const files = Object.fromEntries(Object.entries(metadata.files).map(([file, hash]) => [file === metadata.addon ? addonName : file, hash]))
   files['build.json'] = metadataHash
-  const verifyCache = directory => {
-    verifyFiles(directory, files)
+  const verifyCache = (directory, allowMissing = false) => {
+    const present = { ...files }
+    const missing = []
+    if (allowMissing) {
+      for (const file of Object.keys(files)) {
+        try { fs.lstatSync(safePath(directory, file)) }
+        catch (error) {
+          if (error.code !== 'ENOENT') throw error
+          delete present[file]
+          missing.push(file)
+        }
+      }
+    }
+    verifyFiles(directory, present)
     if (metadata.sidecar === null && fs.existsSync(safePath(directory, TARGETS[target].sidecar))) {
       fail(`Unanchored ${TARGETS[target].sidecar} present in cache for ${target}`)
     }
+    return missing
   }
-  if (fs.existsSync(destination)) {
-    verifyCache(destination)
-    return destination
-  }
+  if (fs.existsSync(destination) && verifyCache(destination, true).length === 0) return destination
   const staging = fs.mkdtempSync(path.join(cacheRoot, '.native-'))
   try {
     for (const file of Object.keys(files)) {
@@ -170,8 +180,19 @@ function copyTarget(bundle, cacheDir) {
     verifyCache(staging)
     try { fs.renameSync(staging, destination) }
     catch (error) {
-      // Concurrent Workers may have completed this exact immutable build first.
+      // A temp cleaner can remove metadata while Windows keeps the loaded addon
+      // locked. Repair only absent files, without replacing loaded binaries or
+      // accepting altered files. Publishing each verified file by rename keeps
+      // concurrent Workers from observing partially written metadata/sidecars.
       if (!fs.existsSync(destination)) throw error
+      for (const file of verifyCache(destination, true)) {
+        const output = safePath(destination, file)
+        try { fs.renameSync(safePath(staging, file), output) }
+        catch (publishError) {
+          if (!fs.existsSync(output)) throw publishError
+          verifyFiles(destination, { [file]: files[file] })
+        }
+      }
       verifyCache(destination)
     }
   } finally {

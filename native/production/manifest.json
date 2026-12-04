@@ -51,7 +51,7 @@
   },
   "files": {
     "index.js": "ae270f6519cd59644d97bf3cb15df53c2e1d307007dd60429a45e6407b1f6b75",
-    "loader.cjs": "4030b537b4ba94042325346055685ebf64a4a0bb6d212944f4f0de986dc0647a",
+    "loader.cjs": "19a95d04a7f4ee9a953c8c2b37df97f75fe338bb32c121d9d319282d9beeec9a",
     "targets.cjs": "5f7d5b0fd61381666a1be3bf075123afad029381fa06e122f189c725e0738ace",
     "index.d.ts": "9f69cd30339c13bed1d817a976a7218a8bef4886fa8ba614bc33d21fe3deca75",
     "package.json": "b5d9c2e41d518189f085aa34108708ea8ed145852a6edbf6d18e8198b0fc8610",
