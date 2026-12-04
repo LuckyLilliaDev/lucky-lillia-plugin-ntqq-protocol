@@ -32,7 +32,9 @@ export async function encodeSilk(ctx: Context, filePath: string) {
   }
 
   const native = getSilkAddon(ctx)
-  const output = path.join(getTempDir(), randomUUID() + '.silk')
+  const tempDir = getTempDir()
+  await fsPromise.mkdir(tempDir, { recursive: true })
+  const output = path.join(tempDir, randomUUID() + '.silk')
   ctx.logger.info(`语音文件 ${filePath} 需要转换成 SILK`)
   try {
     await native.transcodeAudio(filePath, output, { format: 'silk' })
@@ -46,7 +48,9 @@ export async function encodeSilk(ctx: Context, filePath: string) {
 
 export async function decodeSilk(ctx: Context, inputFilePath: string, outFormat: AudioFormat) {
   const native = getSilkAddon(ctx)
-  const output = path.join(getTempDir(), randomUUID() + '.' + outFormat)
+  const tempDir = getTempDir()
+  await fsPromise.mkdir(tempDir, { recursive: true })
+  const output = path.join(tempDir, randomUUID() + '.' + outFormat)
   try {
     await native.transcodeAudio(inputFilePath, output, { format: outFormat })
     return output

@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.unmock('../../src/support/globalVars')
 
 const { getDbDir, getHostDataDir, getTempDir, initPluginStorage, migrateLegacyProtocolData } = await import('../../src/support/globalVars')
+const { decodeSilk, encodeSilk } = await import('../../src/support/utils/audio')
+const { uri2local } = await import('../../src/support/utils/file')
 
 describe('plugin-nt-protocol storage', () => {
   let root: string
@@ -61,5 +63,48 @@ describe('plugin-nt-protocol storage', () => {
     expect(getTempDir()).toBe(path.join(instanceDir, 'temp'))
     expect(existsSync(getDbDir())).toBe(true)
     expect(existsSync(getTempDir())).toBe(true)
+  })
+
+  it('recreates a missing tempDir before encodeSilk, decodeSilk, and uri2local write files', async () => {
+    const hostDir = path.join(root, 'host-data')
+    const instanceDir = path.join(root, 'instance-data')
+    const inputWav = path.join(root, 'voice.wav')
+    writeFileSync(inputWav, Buffer.from('RIFFfakewav'))
+    const ffmpeg = {
+      silkVersion: () => '1.0.9',
+      transcodeAudio: vi.fn(async (_input: string, output: string) => {
+        expect(existsSync(path.dirname(output))).toBe(true)
+        writeFileSync(output, Buffer.from('\x02#!SILK_V3encoded'))
+      }),
+      probe: vi.fn(async () => ({ duration: 2.5 })),
+    }
+    const ctx = {
+      storage: {
+        dir: vi.fn(async (scope?: string) => (scope === 'host' ? hostDir : instanceDir)),
+      },
+      get: vi.fn((name: string) => (name === 'ffmpeg' ? ffmpeg : undefined)),
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    } as any
+
+    await initPluginStorage(ctx)
+    const tempDir = getTempDir()
+
+    rmSync(tempDir, { recursive: true, force: true })
+    expect(existsSync(tempDir)).toBe(false)
+    const encoded = await encodeSilk(ctx, inputWav)
+    expect(encoded.converted).toBe(true)
+    expect(path.dirname(encoded.path)).toBe(tempDir)
+    expect(existsSync(encoded.path)).toBe(true)
+
+    rmSync(tempDir, { recursive: true, force: true })
+    const decodedPath = await decodeSilk(ctx, inputWav, 'mp3')
+    expect(path.dirname(decodedPath)).toBe(tempDir)
+    expect(existsSync(decodedPath)).toBe(true)
+
+    rmSync(tempDir, { recursive: true, force: true })
+    const local = await uri2local(ctx, `base64://${Buffer.from('hello').toString('base64')}`)
+    expect(local.success).toBe(true)
+    expect(path.dirname(local.path)).toBe(tempDir)
+    expect(existsSync(local.path)).toBe(true)
   })
 })

@@ -2,7 +2,7 @@ import { getFFmpegAddon } from './ffmpeg'
 import { Context } from 'cordis'
 import path from 'node:path'
 import { getTempDir } from '../globalVars'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 
 const defaultVideoThumbB64 =
@@ -40,7 +40,9 @@ export async function createThumb(
     clearTimeout(timeout)
   }
   if (!thumbnail) ctx.logger.info('获取视频封面失败，使用默认封面')
-  const thumbPath = path.join(getTempDir(), randomUUID() + (thumbnail ? '.png' : '.jpg'))
+  const tempDir = getTempDir()
+  await mkdir(tempDir, { recursive: true })
+  const thumbPath = path.join(tempDir, randomUUID() + (thumbnail ? '.png' : '.jpg'))
   // The native job only returns bytes; a late completion cannot overwrite the fallback.
   await writeFile(thumbPath, thumbnail ?? defaultVideoThumb)
   return thumbPath
