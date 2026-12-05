@@ -11,6 +11,9 @@ const { getDbDir, getHostDataDir, getTempDir, initPluginStorage, migrateLegacyPr
 const { decodeSilk, encodeSilk } = await import('../../src/support/utils/audio')
 const { uri2local } = await import('../../src/support/utils/file')
 const { installFFmpegBridge, tryGetFFmpegAddon } = await import('../../src/support/utils/ffmpeg')
+const { collectElementTempFiles, SendElement } = await import('../../src/ntqqapi/entities')
+const { default: Core } = await import('../../src/ntqqapi/core')
+const { ChatType } = await import('../../src/ntqqapi/types')
 
 describe('plugin-nt-protocol storage', () => {
   let root: string
@@ -127,5 +130,75 @@ describe('plugin-nt-protocol storage', () => {
     } finally {
       await ctx.fiber.dispose()
     }
+  })
+
+  it('automatically cleans up converted SILK and video thumbnail temp files after Core.sendMessage while keeping original user SILK files', async () => {
+    const hostDir = path.join(root, 'host-data')
+    const instanceDir = path.join(root, 'instance-data')
+    const inputWav = path.join(root, 'voice.wav')
+    const userSilk = path.join(root, 'already.silk')
+    const inputVideo = path.join(root, 'clip.mp4')
+    const diyThumb = path.join(root, 'thumb.png')
+    writeFileSync(inputWav, Buffer.from('RIFFfakewav'))
+    writeFileSync(userSilk, Buffer.from('\x02#!SILK_V3existing'))
+    writeFileSync(inputVideo, Buffer.from('fake-mp4-data'))
+    writeFileSync(diyThumb, Buffer.from('fake-png-data'))
+
+    const ffmpeg = {
+      silkVersion: () => '1.0.9',
+      transcodeAudio: vi.fn(async (_input: string, output: string) => {
+        writeFileSync(output, Buffer.from('\x02#!SILK_V3converted'))
+      }),
+      probe: vi.fn(async () => ({ duration: 1.5, width: 640, height: 360, format: 'mp4', size: 13 })),
+    }
+    const sendMsg = vi.fn(async (peer: any) => ({ chatType: peer.chatType, msgId: 'sent-1' }))
+    const ctx = {
+      storage: { dir: vi.fn(async (scope?: string) => (scope === 'host' ? hostDir : instanceDir)) },
+      get: vi.fn((name: string) => (name === 'ffmpeg' ? ffmpeg : undefined)),
+      ntMsgApi: { sendMsg },
+      parallel: vi.fn(),
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    } as any
+
+    await initPluginStorage(ctx)
+
+    // 1. Converted WAV -> SILK + Video thumb (including nested forward) should be cleaned up after sendMessage
+    const pttConverted = await SendElement.ptt(ctx, inputWav)
+    const videoEl = await SendElement.video(ctx, inputVideo, diyThumb)
+    const nestedPtt = await SendElement.ptt(ctx, inputWav)
+    const forwardEl = SendElement.forward([{ senderUin: 1, senderName: 'u', elements: [nestedPtt], msgSeq: 1 }])
+
+    const convertedPath = pttConverted.pttElement.filePath!
+    const thumbPath = videoEl.videoElement.thumbPath!
+    const nestedPath = nestedPtt.pttElement.filePath!
+    expect(existsSync(convertedPath)).toBe(true)
+    expect(existsSync(thumbPath)).toBe(true)
+    expect(existsSync(nestedPath)).toBe(true)
+    expect(Object.keys(pttConverted)).toEqual(['elementType', 'pttElement'])
+    expect(collectElementTempFiles([pttConverted, videoEl, forwardEl])).toEqual([convertedPath, thumbPath, nestedPath])
+
+    const core = Object.create(Core.prototype) as InstanceType<typeof Core>
+    Object.assign(core, { ctx, messageSentCount: 0 })
+    await core.sendMessage(ctx, { chatType: ChatType.C2C, peerUid: 'u_peer', guildId: '' }, [pttConverted, videoEl, forwardEl], [])
+    await vi.waitFor(() => {
+      expect(existsSync(convertedPath)).toBe(false)
+      expect(existsSync(thumbPath)).toBe(false)
+      expect(existsSync(nestedPath)).toBe(false)
+    })
+
+    // 2. Original local SILK file (converted: false) must NOT be deleted
+    const pttDirect = await SendElement.ptt(ctx, userSilk)
+    expect(collectElementTempFiles([pttDirect])).toEqual([])
+    await core.sendMessage(ctx, { chatType: ChatType.C2C, peerUid: 'u_peer', guildId: '' }, [pttDirect], [])
+    expect(existsSync(userSilk)).toBe(true)
+
+    // 3. Temp files are also cleaned up if sendMsg throws
+    const pttFail = await SendElement.ptt(ctx, inputWav)
+    const failPath = pttFail.pttElement.filePath!
+    sendMsg.mockRejectedValueOnce(new Error('network failed'))
+    await expect(
+      core.sendMessage(ctx, { chatType: ChatType.C2C, peerUid: 'u_peer', guildId: '' }, [pttFail], []),
+    ).rejects.toThrow('network failed')
+    await vi.waitFor(() => expect(existsSync(failPath)).toBe(false))
   })
 })

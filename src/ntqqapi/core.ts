@@ -42,6 +42,7 @@ import { setFFMpegPath } from '../support/utils/ffmpeg'
 import { registerDispatcher } from './dispatcher'
 import { noop } from 'cosmokit'
 import { CARD_SIGN_URL, signCard, signCards } from '../support/utils/sign'
+import { collectElementTempFiles } from './entities'
 
 declare module 'cordis' {
   interface Context {
@@ -119,32 +120,30 @@ class Core extends Service {
     ctx: Context,
     peer: Peer,
     sendElements: SendMessageElement[],
-    deleteAfterSentFiles: string[],
+    deleteAfterSentFiles: string[] = [],
   ) {
-    let groupMsgMask
-    if (peer.chatType === ChatType.Group) {
-      const tGroup0 = Date.now()
-      const info = await ctx.ntGroupApi.getGroup(+peer.peerUid, false)
-      if (isDebugEnabled()) ctx.logger('core').debug(`[timing] getGroup=${Date.now() - tGroup0}ms`)
-      groupMsgMask = info.msgMask
-      if (
-        info.personShutupExpireTime * 1000 > Date.now()
-        || (info.groupShutupExpireTime * 1000 > Date.now()
-          && info.memberRole === GroupMemberRole.Normal)
-      ) {
-        deleteAfterSentFiles.forEach(path => {
-          unlink(path).catch(noop)
-        })
-        throw new Error('当前处于被禁言状态')
-      }
-    }
-    if (!sendElements.length) {
-      deleteAfterSentFiles.forEach(path => {
-        unlink(path).catch(noop)
-      })
-      throw new Error('消息体无法解析，请检查是否发送了不支持的消息类型')
-    }
+    const cleanupFiles = new Set<string>([
+      ...deleteAfterSentFiles,
+      ...collectElementTempFiles(sendElements),
+    ])
     try {
+      let groupMsgMask
+      if (peer.chatType === ChatType.Group) {
+        const tGroup0 = Date.now()
+        const info = await ctx.ntGroupApi.getGroup(+peer.peerUid, false)
+        if (isDebugEnabled()) ctx.logger('core').debug(`[timing] getGroup=${Date.now() - tGroup0}ms`)
+        groupMsgMask = info.msgMask
+        if (
+          info.personShutupExpireTime * 1000 > Date.now()
+          || (info.groupShutupExpireTime * 1000 > Date.now()
+            && info.memberRole === GroupMemberRole.Normal)
+        ) {
+          throw new Error('当前处于被禁言状态')
+        }
+      }
+      if (!sendElements.length) {
+        throw new Error('消息体无法解析，请检查是否发送了不支持的消息类型')
+      }
       // A card without the server's token shows on PC but not on phones
       if (CARD_SIGN_URL) await signCards(sendElements, json => signCard(CARD_SIGN_URL, json))
       const returnMsg = await ctx.ntMsgApi.sendMsg(peer, sendElements, groupMsgMask)
@@ -157,9 +156,9 @@ class Core extends Service {
       }
       return returnMsg
     } finally {
-      deleteAfterSentFiles.forEach(path => {
-        unlink(path).catch(noop)
-      })
+      for (const filePath of cleanupFiles) {
+        unlink(filePath).catch(noop)
+      }
     }
   }
 

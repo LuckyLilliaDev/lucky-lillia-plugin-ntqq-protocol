@@ -1,4 +1,6 @@
+import { unlink } from 'node:fs/promises'
 import { Context } from 'cordis'
+import { noop } from 'cosmokit'
 import { XMLParser } from 'fast-xml-parser'
 import {
   ChatType,
@@ -11,7 +13,7 @@ import {
   SendReplyElement,
   SendTextElement,
 } from '../types'
-import { SendElement } from '../entities'
+import { collectElementTempFiles, SendElement } from '../entities'
 import { uri2local } from '../../support/utils'
 
 /** 图片 / 视频 / 语音要重新下载上传, 嵌套的合并转发重建卡片。deleteAfterSentFiles 是临时下载的文件, 发完要删 */
@@ -37,76 +39,86 @@ export async function rawElementsToSend(
     return res.path
   }
 
-  for (const e of elements) {
-    if (e.textElement) {
-      out.push(e as SendTextElement)
-    } else if (e.faceElement) {
-      out.push(e as SendFaceElement)
-    } else if (e.picElement) {
-      const url = await ctx.ntFileApi.getImageUrl(e.picElement.originImageUrl, e.picElement.md5HexStr, {
-        fileUuid: e.picElement.fileUuid,
-        isGroup,
-        peerUid: fromPeer.peerUid,
-      })
-      const path = await fetchFile(url)
-      out.push(await SendElement.pic(ctx, path))
-    } else if (e.videoElement) {
-      const url = await ctx.ntFileApi.getVideoUrl(e.videoElement.fileUuid, isGroup)
-      const path = await fetchFile(url)
-      out.push(await SendElement.video(ctx, path))
-    } else if (e.pttElement) {
-      const url = await ctx.ntFileApi.getPttUrl(e.pttElement.fileUuid, isGroup)
-      const path = await fetchFile(url)
-      out.push(await SendElement.ptt(ctx, path))
-    } else if (e.fileElement) {
-      const { url } = await ctx.ntFileApi.getFileUrl(
-        e.fileElement.fileUuid,
-        isGroup,
-        isGroup ? fromPeer.peerUid : selfUid
-      )
-      const path = await fetchFile(url)
-      out.push(await SendElement.file(ctx, path, e.fileElement.fileName))
-    } else if (e.arkElement) {
-      out.push(e as SendArkElement)
-    } else if (e.replyElement) {
-      out.push(e as SendReplyElement)
-    } else if (e.marketFaceElement) {
-      out.push(e as SendMarketFaceElement)
-    } else if (e.multiForwardMsgElement) {
-      const parser = new XMLParser()
-      const content = parser.parse(e.multiForwardMsgElement.xmlContent)
-      const uuid = e.multiForwardMsgElement.fileName
-      const prompt = e.multiForwardMsgElement.xmlContent.match(/brief="([^"]*)"/)?.[1] ?? '[聊天记录]'
-      const json = JSON.stringify({
-        app: 'com.tencent.multimsg',
-        config: {
-          autosize: 1,
-          forward: 1,
-          round: 1,
-          type: 'normal',
-          width: 300
-        },
-        desc: prompt,
-        extra: JSON.stringify({
-          filename: uuid,
-          tsum: 0,
-        }),
-        meta: {
-          detail: {
-            news: content.msg.item.title.slice(1).map((e: string) => ({ text: e })),
-            resid: e.multiForwardMsgElement.resId,
-            source: content.msg.item.title[0],
-            summary: content.msg.item.summary,
-            uniseq: uuid,
-          }
-        },
-        prompt,
-        ver: '0.0.0.5',
-        view: 'contact'
-      })
-      out.push(SendElement.ark(json))
+  try {
+    for (const e of elements) {
+      if (e.textElement) {
+        out.push(e as SendTextElement)
+      } else if (e.faceElement) {
+        out.push(e as SendFaceElement)
+      } else if (e.picElement) {
+        const url = await ctx.ntFileApi.getImageUrl(e.picElement.originImageUrl, e.picElement.md5HexStr, {
+          fileUuid: e.picElement.fileUuid,
+          isGroup,
+          peerUid: fromPeer.peerUid,
+        })
+        const path = await fetchFile(url)
+        out.push(await SendElement.pic(ctx, path))
+      } else if (e.videoElement) {
+        const url = await ctx.ntFileApi.getVideoUrl(e.videoElement.fileUuid, isGroup)
+        const path = await fetchFile(url)
+        out.push(await SendElement.video(ctx, path))
+      } else if (e.pttElement) {
+        const url = await ctx.ntFileApi.getPttUrl(e.pttElement.fileUuid, isGroup)
+        const path = await fetchFile(url)
+        out.push(await SendElement.ptt(ctx, path))
+      } else if (e.fileElement) {
+        const { url } = await ctx.ntFileApi.getFileUrl(
+          e.fileElement.fileUuid,
+          isGroup,
+          isGroup ? fromPeer.peerUid : selfUid
+        )
+        const path = await fetchFile(url)
+        out.push(await SendElement.file(ctx, path, e.fileElement.fileName))
+      } else if (e.arkElement) {
+        out.push(e as SendArkElement)
+      } else if (e.replyElement) {
+        out.push(e as SendReplyElement)
+      } else if (e.marketFaceElement) {
+        out.push(e as SendMarketFaceElement)
+      } else if (e.multiForwardMsgElement) {
+        const parser = new XMLParser()
+        const content = parser.parse(e.multiForwardMsgElement.xmlContent)
+        const uuid = e.multiForwardMsgElement.fileName
+        const prompt = e.multiForwardMsgElement.xmlContent.match(/brief="([^"]*)"/)?.[1] ?? '[聊天记录]'
+        const json = JSON.stringify({
+          app: 'com.tencent.multimsg',
+          config: {
+            autosize: 1,
+            forward: 1,
+            round: 1,
+            type: 'normal',
+            width: 300
+          },
+          desc: prompt,
+          extra: JSON.stringify({
+            filename: uuid,
+            tsum: 0,
+          }),
+          meta: {
+            detail: {
+              news: content.msg.item.title.slice(1).map((e: string) => ({ text: e })),
+              resid: e.multiForwardMsgElement.resId,
+              source: content.msg.item.title[0],
+              summary: content.msg.item.summary,
+              uniseq: uuid,
+            }
+          },
+          prompt,
+          ver: '0.0.0.5',
+          view: 'contact'
+        })
+        out.push(SendElement.ark(json))
+      }
     }
+  } catch (error) {
+    for (const filePath of new Set([...deleteAfterSentFiles, ...collectElementTempFiles(out)])) {
+      unlink(filePath).catch(noop)
+    }
+    throw error
   }
 
-  return { elements: out, deleteAfterSentFiles }
+  return {
+    elements: out,
+    deleteAfterSentFiles: [...new Set([...deleteAfterSentFiles, ...collectElementTempFiles(out)])],
+  }
 }
