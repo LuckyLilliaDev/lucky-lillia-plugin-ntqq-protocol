@@ -834,5 +834,13 @@ export function cmdNeedsSign(cmd: string, platform: ProtocolName): boolean {
   if ((platform === 'ipad' || platform === 'iphone') && cmd.startsWith(IOS_SIGN_PREFIX)) {
     return true
   }
+  if (platform === 'watch') {
+    // Watch QQ 9.0.5 (isReleaseVersion() == false) signs all non-empty commands except
+    // PhSigLcId.Check and Heartbeat.Alive (and QR trans_emp is unsigned on Watch).
+    return cmd.length > 0
+      && cmd !== 'PhSigLcId.Check'
+      && cmd !== 'Heartbeat.Alive'
+      && cmd !== 'wtlogin.trans_emp'
+  }
   return SIGN_REQUIRED[platform]?.has(cmd) ?? false
 }

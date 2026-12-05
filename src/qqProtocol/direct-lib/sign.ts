@@ -3,6 +3,7 @@ import { getActiveProfile, type ProtocolProfile } from './profiles'
 import { getCdn, getProtocol } from '../../support/utils/environment'
 import { loadMachineGuidSync } from './machineGuid'
 import { device32FromGuid } from './watch/device32'
+import { loadWatchDevice } from './watch/qimei'
 import { getMacosDevice } from './macosDevice'
 import { getMobileDevice } from './mobile/device'
 import { getWindowsQimei } from './windowsDevice'
@@ -224,7 +225,8 @@ export async function acquireSignToken(
     case 'harmonypad':
     case 'harmony':
       return acquireMobileSignToken(macosEsk, opts)
-    // 别并进 linux 分支: 本地 ESK 真会往 QQ 发包, 会从别的端的连接上发出 Linux 形状的 ESK。watch 不会走到这里
+    case 'watch':
+      return acquireWatchSignToken(qua, macosEsk, opts)
     default:
       return acquireViaManager(uin, qua)
   }
@@ -475,6 +477,115 @@ async function acquireMobileSignToken(
 export function clearMobileO3Channel(): void {
   if (!inited) return
   const fn = getNativeAddon().clearMobileO3Channel
+  if (typeof fn !== 'function') return
+  try {
+    fn()
+  } catch {
+    // ignore
+  }
+}
+
+/** Watch 9.0.5: pre-login O3 cold start (ESK GetSecConf -> startup SsoReport -> ESK getToken). */
+export async function acquireWatchPreLoginO3(guid: Buffer, qua: string): Promise<MacosEskState | null> {
+  if (!inited) return null
+  const proxy = getNativeAddon()
+  if (typeof proxy.getWatchPreLoginO3 !== 'function') return null
+  const dev = await loadWatchDevice(guid)
+  const r = await proxy.getWatchPreLoginO3({
+    guidHex: dev.guidHex,
+    qimei36: dev.qimei36,
+    deviceName: dev.deviceName,
+    qua,
+  })
+  const ttlSecs = r.ttlSecs || DEFAULT_TOKEN_TTL_SECS
+  logger.debug(
+    `[SignToken][watch] pre-login O3 token=${r.token ? r.token.length + 'B' : 'empty'} ` +
+      `secConf=${r.secConfReceived} dynWhitelist=${r.dynamicWhitelist.length} ttl=${ttlSecs}s`,
+  )
+  return { token: r.token, ttlSecs, expiresAt: Date.now() + ttlSecs * 1000 }
+}
+
+/** Watch 9.0.5: post-login / renewal A2Establish + A2Access inside native .node. */
+async function acquireWatchSignToken(
+  qua: string,
+  esk?: MacosEskState | null,
+  opts?: AcquireSignTokenOpts,
+): Promise<{ token: string; ttlSecs: number }> {
+  const proxy = getNativeAddon()
+  if (typeof proxy.getWatchLoginToken !== 'function') {
+    throw new Error('原生模块缺少 getWatchLoginToken，请更新 LuckyLillia.NTQQ.node')
+  }
+  const guid = opts?.guid ?? loadMachineGuidSync()
+  const dev = await loadWatchDevice(guid)
+
+  let eskToken = esk?.token ?? ''
+  let eskTtl = esk?.ttlSecs ?? 0
+  if (!esk && typeof proxy.getWatchPreLoginO3 === 'function') {
+    const fresh = await proxy.getWatchPreLoginO3({
+      guidHex: dev.guidHex,
+      qimei36: dev.qimei36,
+      deviceName: dev.deviceName,
+      qua,
+    })
+    eskToken = fresh.token
+    eskTtl = fresh.ttlSecs
+  }
+
+  const login = await proxy.getWatchLoginToken({
+    guidHex: dev.guidHex,
+    qimei36: dev.qimei36,
+    deviceName: dev.deviceName,
+    qua,
+    currentToken: opts?.currentToken || eskToken || undefined,
+  })
+  const token = login.token || eskToken
+  const ttlSecs = login.ttlSecs || eskTtl || DEFAULT_TOKEN_TTL_SECS
+  return { token, ttlSecs }
+}
+
+/** Watch 9.0.5: build 42B salt42 in .node and request server-side TLV 0x544 (`810_9`) signing. */
+export async function computeWatchTlv544(
+  uin: number,
+  guid: Buffer,
+  qua: string,
+  subCmd: number = 0x09,
+): Promise<Buffer | null> {
+  if (!inited) return null
+  const proxy = getNativeAddon()
+  if (typeof proxy.computeWatchTlv544 !== 'function') return null
+  try {
+    const device32Hex = device32FromGuid(guid).toString('hex')
+    return await proxy.computeWatchTlv544({
+      uin,
+      guidHex: guid.toString('hex'),
+      device32Hex,
+      subCmd,
+      moduleId: subCmd === 0x0f ? '810_f' : '810_9',
+      qua,
+    })
+  } catch (e) {
+    logger.warn(`[Sign][watch] computeWatchTlv544 failed: ${(e as Error).message}`)
+    return null
+  }
+}
+
+/** Watch 9.0.5: start periodic 5h SsoReport host telemetry loop inside native .node. */
+export async function startWatchSsoReport(args: { qua: string; guidHex: string; qimei36?: string }): Promise<void> {
+  if (!inited) return
+  const proxy = getNativeAddon()
+  if (typeof proxy.startSsoReportWatch !== 'function') return
+  try {
+    await proxy.startSsoReportWatch(args)
+    logger.info('[SsoReport] Watch o3 遥测循环已启动')
+  } catch (e) {
+    logger.warn(`[SsoReport] Watch 启动失败: ${(e as Error).message}`)
+  }
+}
+
+/** Drop cached native Watch O3 channel when the TCP connection closes. */
+export function clearWatchO3Channel(): void {
+  if (!inited) return
+  const fn = getNativeAddon().clearWatchO3Channel
   if (typeof fn !== 'function') return
   try {
     fn()

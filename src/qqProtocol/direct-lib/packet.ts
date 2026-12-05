@@ -18,6 +18,7 @@ export interface SsoPacket {
   payload: Buffer
   retCode?: number
   extraMsg?: string
+  cookie?: Buffer
 }
 
 export interface PacketContext {
@@ -32,6 +33,8 @@ export interface PacketContext {
   buildVer: string
   qimei36?: string
   connTs?: number
+  /** Watch connection cookie echoed back into Classic10 / Simple11 SSO headers. */
+  cookie?: Buffer
 }
 
 const EMPTY_KEY = Buffer.alloc(16)
@@ -177,6 +180,118 @@ function buildSsoFrame12(seq: number, cmd: string, ctx: PacketContext, payload: 
   return Buffer.concat([head, payloadWithLen])
 }
 
+const WATCH_CLASSIC_FLAGS = Buffer.from([0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00])
+const WATCH_CLASSIC10_EXACT = new Set([
+  'trpc.o3.ecdh_access.EcdhAccess.SsoSecureA2Establish',
+  'trpc.o3.ecdh_access.EcdhAccess.SsoSecureA2Access',
+  'Faceroam.OpReq',
+  'trpc.msg.msg_svc.MsgService.SsoDeleteMsg',
+])
+
+/** Watch 9.0.5 post-auth commands that must stay on Classic10 (proto=10 + TGT + D2) instead of Simple11. */
+export function needsWatchClassic10(cmd: string): boolean {
+  return cmd.startsWith('trpc.msg.register_proxy.RegisterProxy.') || WATCH_CLASSIC10_EXACT.has(cmd)
+}
+
+function buildWatchServicePacket(
+  seq: number,
+  cmd: string,
+  ctx: PacketContext,
+  payload: Buffer,
+  encryptType: EncryptType,
+  signResult?: SignResult | null,
+): Buffer {
+  const profile = getActiveProfile()
+  const useSimple11 = encryptType === EncryptType.EncryptD2Key && !needsWatchClassic10(cmd)
+  const protoVer = useSimple11 ? 11 : 10
+  dumpSsoOut({ seq, cmd, body: payload, encType: encryptType, d2Key: ctx.d2Key, protoVer })
+
+  const cookie = ctx.cookie ?? Buffer.alloc(0)
+  const reservedField = cmd === 'PhSigLcId.Check'
+    ? Buffer.alloc(0)
+    : buildReservedFieldForVariant(profile.reserveVariant, ctx.uid || undefined, signResult, {
+        guidHex: ctx.guid.toString('hex'),
+        qimei36: ctx.qimei36,
+        connTs: ctx.connTs,
+        cmd,
+      })
+
+  let head: Buffer
+  if (useSimple11) {
+    head = Buffer.concat([
+      writeInt32PrefixedString(cmd),
+      writeInt32Prefixed(cookie),
+      writeInt32Prefixed(reservedField),
+    ])
+  } else {
+    const guidHex = ctx.guid.toString('hex')
+    const classicImei = guidHex.slice(0, 16)
+    const seqBuf = Buffer.alloc(4)
+    seqBuf.writeInt32BE(seq)
+    const subAppBuf = Buffer.alloc(4)
+    subAppBuf.writeInt32BE(ctx.subAppId)
+    const tgt = encryptType === EncryptType.EncryptD2Key ? ctx.tgt : Buffer.alloc(0)
+    head = Buffer.concat([
+      seqBuf,
+      subAppBuf,
+      subAppBuf,
+      profile.ssoFixedHeader ?? WATCH_CLASSIC_FLAGS,
+      writeInt32Prefixed(tgt),
+      writeInt32PrefixedString(cmd),
+      writeInt32Prefixed(cookie),
+      writeInt32PrefixedString(classicImei),
+      writeInt32Prefixed(Buffer.alloc(0)),
+      writeInt16PrefixedString(profile.ssoHeadVersion ?? '||Atestrevision'),
+      writeInt32Prefixed(reservedField),
+    ])
+  }
+
+  const ssoFrame = Buffer.concat([writeInt32Prefixed(head), writeInt32Prefixed(payload)])
+  dumpFullFrame(cmd, ssoFrame)
+
+  let encrypted: Buffer
+  switch (encryptType) {
+    case EncryptType.EncryptD2Key:
+      encrypted = Buffer.from(teaEncrypt(ssoFrame, ctx.d2Key))
+      break
+    case EncryptType.EncryptEmpty:
+      encrypted = Buffer.from(teaEncrypt(ssoFrame, EMPTY_KEY))
+      break
+    case EncryptType.NoEncrypt:
+    default:
+      encrypted = ssoFrame
+      break
+  }
+
+  const parts: Buffer[] = []
+  const verBuf = Buffer.alloc(4)
+  verBuf.writeInt32BE(protoVer)
+  parts.push(verBuf)
+  parts.push(Buffer.from([encryptType]))
+
+  if (useSimple11) {
+    const seqBuf = Buffer.alloc(4)
+    seqBuf.writeInt32BE(seq)
+    parts.push(seqBuf)
+  } else if (encryptType === EncryptType.EncryptD2Key && ctx.d2.length > 0) {
+    parts.push(writeInt32Prefixed(ctx.d2))
+  } else {
+    const emptyD2 = Buffer.alloc(4)
+    emptyD2.writeInt32BE(4)
+    parts.push(emptyD2)
+  }
+
+  parts.push(Buffer.from([0x00]))
+  parts.push(writeInt32PrefixedString(ctx.uin))
+  parts.push(encrypted)
+
+  const innerPacket = Buffer.concat(parts)
+  const frame = Buffer.alloc(4 + innerPacket.length)
+  frame.writeInt32BE(4 + innerPacket.length)
+  innerPacket.copy(frame, 4)
+  return frame
+}
+
 export function buildServicePacket(
   seq: number,
   cmd: string,
@@ -185,6 +300,9 @@ export function buildServicePacket(
   encryptType: EncryptType = EncryptType.EncryptD2Key,
   signResult?: SignResult | null,
 ): Buffer {
+  if (getActiveProfile().family === 'watch') {
+    return buildWatchServicePacket(seq, cmd, ctx, payload, encryptType, signResult)
+  }
   dumpSsoOut({
     seq, cmd, body: payload, encType: encryptType, d2Key: ctx.d2Key,
     protoVer: getActiveProfile().ssoProtocolVersion,
@@ -331,6 +449,17 @@ function parseSsoFrame12(data: Buffer): SsoPacket | null {
   const cmd = data.subarray(offset, offset + cmdLen - 4).toString()
   offset += cmdLen - 4
 
+  let cookie: Buffer | undefined
+  if (offset + 4 <= headEnd) {
+    const cookieLen = data.readInt32BE(offset); offset += 4
+    if (cookieLen >= 4 && cookieLen - 4 <= headEnd - offset) {
+      if (cookieLen > 4) {
+        cookie = Buffer.from(data.subarray(offset, offset + cookieLen - 4))
+      }
+      offset += cookieLen - 4
+    }
+  }
+
   offset = headEnd
 
   if (offset + 4 > data.length) return null
@@ -348,5 +477,5 @@ function parseSsoFrame12(data: Buffer): SsoPacket | null {
     }
   }
 
-  return { seq, cmd, payload, retCode, extraMsg }
+  return { seq, cmd, payload, retCode, extraMsg, ...(cookie ? { cookie } : {}) }
 }

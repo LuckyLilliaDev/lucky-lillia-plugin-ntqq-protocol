@@ -64,6 +64,28 @@ vi.mock('../../../src/qqProtocol/direct-lib/sign', () => ({
   acquireMacosEskOnly: vi.fn(),
   acquireMobileEskOnly: vi.fn(),
   clearMobileO3Channel: vi.fn(),
+  acquireWatchPreLoginO3: vi.fn(async () => null),
+  acquireWatchSignToken: vi.fn(async () => null),
+  computeWatchTlv544: vi.fn(async () => null),
+  startWatchSsoReport: vi.fn(async () => {}),
+  clearWatchO3Channel: vi.fn(),
+}))
+
+vi.mock('../../../src/qqProtocol/direct-lib/watch/qimei', () => ({
+  loadWatchDevice: vi.fn(async () => ({
+    qimei36: '000000000000000000000000000000000000',
+    qimei16: '',
+    androidId: '0000000000000000',
+    deviceBlobClockNs: 0,
+    brand: 'Xiaomi',
+    model: 'M2007J1SC',
+    device: 'cas',
+    fingerprint: 'Xiaomi/cas/cas:11/RKQ1.200826.002/V12.5.4.0.RJJCNXM:user/release-keys',
+    procVersion: 'Linux version 4.19.113',
+  })),
+  getCachedWatchDevice: vi.fn(() => null),
+  getWatchQimei: vi.fn(async () => ''),
+  getCachedWatchQimei: vi.fn(() => ''),
 }))
 
 vi.mock('../../../src/qqProtocol/direct-lib/online', () => ({
@@ -99,8 +121,10 @@ function createSession(): SessionInfo {
 }
 
 beforeEach(() => {
-  // connect() waits for the server to answer Heartbeat.Alive, which the fake connection never does
+  // connect() waits for the server to answer Heartbeat.Alive / Watch PhSigLcId.Check, which the fake connection never does
   vi.spyOn(DirectProtocolClient.prototype, 'sendHeartbeat').mockResolvedValue(undefined)
+  vi.spyOn(DirectProtocolClient.prototype as unknown as { sendWatchPhSigCheck(): Promise<void> }, 'sendWatchPhSigCheck')
+    .mockResolvedValue(undefined)
   vi.spyOn(DirectProtocolClient.prototype as unknown as { startHeartbeatAlive(): void }, 'startHeartbeatAlive')
     .mockImplementation(() => {})
 })

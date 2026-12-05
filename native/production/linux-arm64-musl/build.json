@@ -6,7 +6,7 @@
   },
   "variant": "production",
   "target": "aarch64-unknown-linux-musl",
-  "buildId": "09e8b30a-bb53-4a90-811b-fd7b2acff03d",
+  "buildId": "5c8b2204-5101-48cb-9799-c1fa3c1f9279",
   "profile": "release",
   "protection": {
     "kind": "vmprotect",
@@ -58,19 +58,19 @@
         "abi": 1,
         "rustVersion": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "targetSpecSha256": "78c1b4742d650eba2d1b19661ea6b64443b1df718b32f70858878c270fa35ec4",
-        "functionPrefixes": 5876,
-        "narrowedTables": 1840
+        "functionPrefixes": 6130,
+        "narrowedTables": 1963
       },
       "musl": {
         "kind": "bss-loader",
         "abi": 1,
-        "file": "liblucky_vmp_7feea6be393140e6a3adb45c82a0a3e6.so",
-        "sha256": "db822b9c56519174757f9008ba5b7e943a6b9d6a1f49da1284622a38670fd2fd",
+        "file": "liblucky_vmp_f34fa97b60a640ba82dea0aea7a8b2ac.so",
+        "sha256": "bd11bf7cdd4832103599c678ef5c4705f4c83dd538988ed26ae9bdc7a4e15a9c",
         "sourceSha256": "cdf24cb30ac539807e5d2395467f949af57efc027e5dc04832eb88f4cc0185c3",
         "legacyInitFini": true
       }
     },
-    "sourceSha256": "651793c513830a464c4351d7420236641feb382b90ea64809b52f53a3d13a8a5",
+    "sourceSha256": "a676267921852bdd109c6f6a2408bba9c373776d90f0845dce4798e0405f48f0",
     "profileSha256": "2f65aabc78c54974b88c4abf826a41b1430dd1e1a5480c8a26e9678110910218",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "aarch64-unknown-linux-musl",
@@ -82,7 +82,7 @@
   "addon": "LuckyLillia.NTQQ.node",
   "sidecar": "libpmhq.so",
   "preload": "libpmhq-preload.so",
-  "runtime": "liblucky_vmp_7feea6be393140e6a3adb45c82a0a3e6.so",
+  "runtime": "liblucky_vmp_f34fa97b60a640ba82dea0aea7a8b2ac.so",
   "sidecarProtection": {
     "kind": "vmprotect",
     "component": "sidecar",
@@ -112,13 +112,13 @@
       "musl": {
         "kind": "bss-loader",
         "abi": 1,
-        "file": "liblucky_vmp_615a89a61ce84a3bb8ab0106ebe8780a.so",
-        "sha256": "add809a83a33823e0544713d3cd9960c74626928a5bfd2cf7c78ca7384a5d07b",
+        "file": "liblucky_vmp_a206508d90824e478d49bed46588ac46.so",
+        "sha256": "2d34cc0817b55ff83d220d10fcd8935dd9831675ce933bab4e6badda4ad73f1c",
         "sourceSha256": "cdf24cb30ac539807e5d2395467f949af57efc027e5dc04832eb88f4cc0185c3",
         "legacyInitFini": true
       }
     },
-    "sourceSha256": "95304d8eecd49e32eca377e48d05a25ac85d0c77a2245d94b7291df6192cfb19",
+    "sourceSha256": "3fefbb0b75928faf5c0892bcd35eaae13ef77053fa2aac9bbb5836b260d3cf98",
     "profileSha256": "cc1861ac4424b63e2dd23ab6bac9c77bbc5a6e08aae32932422bc8961ac4ed3c",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "aarch64-unknown-linux-musl",
@@ -134,12 +134,12 @@
       "invalid proof rejected"
     ]
   },
-  "sidecarRuntime": "liblucky_vmp_615a89a61ce84a3bb8ab0106ebe8780a.so",
+  "sidecarRuntime": "liblucky_vmp_a206508d90824e478d49bed46588ac46.so",
   "files": {
     "libpmhq-preload.so": "f238869a106b72bd0f65142c90c2f346c9ea2e9e16a7299412757d3d52860250",
-    "LuckyLillia.NTQQ.node": "2be23e86ac8a71cfc3a9f050d6f962607c31a07629f22be96f2e83dfee3c82c5",
-    "libpmhq.so": "5febdaba47e9fa7806c40cfd107dbf80f6948776cb4431390b626113ea3b0fad",
-    "liblucky_vmp_7feea6be393140e6a3adb45c82a0a3e6.so": "db822b9c56519174757f9008ba5b7e943a6b9d6a1f49da1284622a38670fd2fd",
-    "liblucky_vmp_615a89a61ce84a3bb8ab0106ebe8780a.so": "add809a83a33823e0544713d3cd9960c74626928a5bfd2cf7c78ca7384a5d07b"
+    "LuckyLillia.NTQQ.node": "315b1b71dc7cd1b8960a01666cb7021122ace73b2e51acd94954ef9759f20627",
+    "libpmhq.so": "23e52a2b3d576ecab59a1e4ad603a496b179aced707a7ff8bb550363f1cba83a",
+    "liblucky_vmp_f34fa97b60a640ba82dea0aea7a8b2ac.so": "bd11bf7cdd4832103599c678ef5c4705f4c83dd538988ed26ae9bdc7a4e15a9c",
+    "liblucky_vmp_a206508d90824e478d49bed46588ac46.so": "2d34cc0817b55ff83d220d10fcd8935dd9831675ce933bab4e6badda4ad73f1c"
   }
 }

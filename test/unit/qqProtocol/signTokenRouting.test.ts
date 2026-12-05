@@ -50,6 +50,15 @@ vi.mock('../../../src/qqProtocol/direct-lib/mobile/device', () => ({
     model: 'iPad14,5',
   }),
 }))
+vi.mock('../../../src/qqProtocol/direct-lib/watch/qimei', () => ({
+  loadWatchDevice: async () => ({
+    guidHex: '11'.repeat(16),
+    deviceName: 'LuckyLillia-111111',
+    qimei16: '0123456789abcdef',
+    qimei36: 'a'.repeat(36),
+    deviceBlobClockNs: '1795691070000000123',
+  }),
+}))
 vi.mock('../../../src/qqProtocol/direct-lib/machineGuid', () => ({
   loadMachineGuidSync: () => Buffer.alloc(16, 0x11),
 }))
@@ -69,6 +78,18 @@ function makeProxy(overrides: Record<string, unknown> = {}) {
     getMacosLoginToken: vi.fn(async (_args: MacosEstablishArgs): Promise<MacosTokenResult> => ({ token: 'LOGIN_TOKEN1', ttlSecs: 7200 })),
     getMobileEskToken: vi.fn(async () => ({ token: 'MOB_ESK_0001', ttlSecs: 3600 })),
     getMobileLoginToken: vi.fn(async () => ({ token: 'MOB_SA2_0002', ttlSecs: 5400 })),
+    getWatchPreLoginO3: vi.fn(async () => ({
+      token: 'WAT_ESK_0001',
+      ttlSecs: 3600,
+      secConfReceived: true,
+      dynamicWhitelist: [],
+    })),
+    getWatchLoginToken: vi.fn(async () => ({
+      token: 'WAT_SA2_0002',
+      ttlSecs: 7200,
+      secConfReceived: true,
+      dynamicWhitelist: [],
+    })),
     ...overrides,
   }
 }
@@ -124,15 +145,35 @@ describe('acquireSignToken 按协议分流', () => {
     expect(proxy.acquireSignToken).toHaveBeenCalledWith({ uin: 10001, qua: 'V1_LNX_NQ_3.2.28_48517_GW_B' })
   })
 
-  it.each(['watch'])('%s 不走本地 ESK, 留在经 manager 的老路', async (name) => {
-    h.protocol = name
+  it('watch 走原生 .node getWatchPreLoginO3/getWatchLoginToken, 不打 Linux ESK 或 manager /token/*', async () => {
+    h.protocol = 'watch'
     const proxy = makeProxy()
     await useProxy(proxy)
 
-    await acquireSignToken(10001, 'V1_XXX')
+    const r = await acquireSignToken(10001, 'V1_WAT_SQ_9.0.3_0_IDC_B')
 
+    expect(r).toEqual({ token: 'WAT_SA2_0002', ttlSecs: 7200 })
+    expect(proxy.getWatchPreLoginO3).toHaveBeenCalledTimes(1)
+    expect(proxy.getWatchLoginToken).toHaveBeenCalledTimes(1)
     expect(proxy.getLinuxSAToken).not.toHaveBeenCalled()
-    expect(proxy.acquireSignToken).toHaveBeenCalledTimes(1)
+    expect(proxy.acquireSignToken).not.toHaveBeenCalled()
+  })
+
+  it('watch 携带 live ESK 时跳过重建 ESK, 只走 getWatchLoginToken', async () => {
+    h.protocol = 'watch'
+    const proxy = makeProxy()
+    await useProxy(proxy)
+    const esk = { token: 'WAT_ESK_LIVE', ttlSecs: 3600, expiresAt: Date.now() + 3_600_000 }
+
+    const r = await acquireSignToken(10001, 'V1_WAT_SQ_9.0.3_0_IDC_B', esk, { currentToken: 'WAT_ESK_LIVE' })
+
+    expect(r).toEqual({ token: 'WAT_SA2_0002', ttlSecs: 7200 })
+    expect(proxy.getWatchPreLoginO3).not.toHaveBeenCalled()
+    expect(proxy.getWatchLoginToken).toHaveBeenCalledWith(expect.objectContaining({
+      qua: 'V1_WAT_SQ_9.0.3_0_IDC_B',
+      currentToken: 'WAT_ESK_LIVE',
+    }))
+    expect(proxy.acquireSignToken).not.toHaveBeenCalled()
   })
 
   it('windows uses its native ESK with the current GUID and preserves the QQ TTL', async () => {

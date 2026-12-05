@@ -6,13 +6,13 @@
   },
   "variant": "production",
   "target": "x86_64-apple-darwin",
-  "buildId": "1d0fe48c-4b48-48dd-aa36-d7e8c56dff9d",
+  "buildId": "eb675841-da60-44c0-a7fa-75893ae5fe6f",
   "profile": "release",
   "protection": null,
   "addon": "LuckyLillia.NTQQ.node",
   "sidecar": "libpmhq.dylib",
   "files": {
-    "LuckyLillia.NTQQ.node": "48e188223adf3af6af339c0c5a823b22486ab925a3395a74ac26f885e7cb6954",
-    "libpmhq.dylib": "85eaa8582a79cfe1da30d5492a1bb46032c0daeef1dd13b584937707c081f0d5"
+    "LuckyLillia.NTQQ.node": "8a6e7a26e6bfbffdb01401fa6f4d44646e2a173866e93507c1a79e2996805281",
+    "libpmhq.dylib": "01a0b04f02653977ab12ca5cc27bb35da9e40d6c18dd181b84857326c40a0619"
   }
 }

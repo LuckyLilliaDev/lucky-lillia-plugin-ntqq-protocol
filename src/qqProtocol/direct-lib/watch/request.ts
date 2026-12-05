@@ -17,9 +17,9 @@ const CMD_TRANS_EMP = 2066
 const CMD_LOGIN = 2064
 
 /** trans_emp 0x31 拉码帧 (不签名)。 */
-export function buildWatchFetchFrame(client: WatchFrameClient): Buffer {
+export function buildWatchFetchFrame(client: WatchFrameClient, deviceName?: string): Buffer {
   const guid = client.getGuid()
-  const inner = Buffer.concat([u32(P.appId), Buffer.alloc(8), Buffer.from([0x00]), u16(0), buildWatchFetchTlvs(guid)])
+  const inner = Buffer.concat([u32(P.appId), Buffer.alloc(8), Buffer.from([0x00]), u16(0), buildWatchFetchTlvs(guid, deviceName)])
   const code2d = buildWatchCode2d(0x31, inner)
   return buildWatchWtLoginFrame(0, CMD_TRANS_EMP, code2d, client.getEcdhPublicKey(), client.getEcdhShareKey())
 }
@@ -39,12 +39,15 @@ export interface WatchLoginQr {
   tgtgtKey: Buffer
   tempPassword: Buffer
   noPicSig: Buffer
+  tlv544?: Buffer | null
+  q16?: string
+  deviceName?: string
 }
 
 /** wtlogin.login 帧, 要签名 */
 export function buildWatchLoginFrame(client: WatchFrameClient, qr: WatchLoginQr): Buffer {
   const guid = client.getGuid()
-  const { q16 } = getWatchQimei(guid)
+  const q16 = qr.q16 || getWatchQimei(guid).q16
   const body = buildWatchLoginBody({
     uin: Number(qr.uin),
     guid,
@@ -53,6 +56,8 @@ export function buildWatchLoginFrame(client: WatchFrameClient, qr: WatchLoginQr)
     noPicSig: qr.noPicSig,
     q16,
     androidId: guid.toString('hex').slice(0, 16),
+    tlv544: qr.tlv544,
+    deviceName: qr.deviceName,
   })
   return buildWatchWtLoginFrame(Number(qr.uin), CMD_LOGIN, body, client.getEcdhPublicKey(), client.getEcdhShareKey())
 }

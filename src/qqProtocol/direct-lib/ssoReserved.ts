@@ -131,14 +131,71 @@ export function buildMacosReservedField(guidHex: string, uid?: string, signResul
   return Buffer.concat(parts)
 }
 
-// watch reserve (Android NT): [f12=qimei36 若有] f15=TraceParent(01-) [f16=uid] f21=32 f24=SecInfo f26=100
-// f21/f26 是 Android NT 的标记, 缺了 NT 登录命令回 -10122
-export function buildWatchReservedField(uid?: string, signResult?: SignResult | null, qimei36: string = ''): Buffer {
-  const parts: Buffer[] = []
-  if (qimei36) parts.push(encodeString(12, qimei36))
-  parts.push(encodeString(15, generateTraceParent('01')))
+const WATCH_JAVA_SERVLET_OIDBS_F21_2 = new Set([
+  'OidbSvcTrpcTcp.0x1092_0',
+  'OidbSvcTrpcTcp.0x1093_0',
+  'OidbSvcTrpcTcp.0x496_0',
+  'OidbSvcTrpcTcp.0x6d6_2',
+  'OidbSvcTrpcTcp.0x902e_1',
+  'OidbSvcTrpcTcp.0x9140_1',
+])
+
+const WATCH_NT_EXACT_CMDS_F21_34 = new Set([
+  'ConfigurationService.ReqGetConfig',
+  'Faceroam.OpReq',
+  'IncreaseURLSvr.QQHeadUrlReq',
+])
+
+// Watch 9.0.5 `SSOReserveField.f21` (`message_type` bitmask from `msf.core.t` `0x376FF8` & `0x378710`):
+//   34 (32 | 2): QQNT Kernel commands (telemetry f15 + NT kernel flag)
+//    2:          Java-servlet OIDB commands (telemetry f15 only)
+//    0:          MSF / wtlogin / O3 / Heartbeat / ConfigPush / ConfigDistributionSvr (no f15)
+export function watchReserveMessageType(cmd: string): number {
+  if (cmd.startsWith('trpc.group_pro.configdistribution.ConfigDistributionSvr.')) return 0
+  if (WATCH_JAVA_SERVLET_OIDBS_F21_2.has(cmd) || cmd.startsWith('OidbSvcTrpcTcp.0x9067_')) return 2
+  if (
+    cmd.startsWith('trpc.msg.')
+    || cmd.startsWith('trpc.qq_new_tech.')
+    || cmd.startsWith('trpc.login.')
+    || cmd.startsWith('trpc.group_pro.')
+    || cmd.startsWith('OidbSvcTrpcTcp.')
+    || cmd.startsWith('MessageSvc.')
+    || WATCH_NT_EXACT_CMDS_F21_34.has(cmd)
+  ) {
+    return 34
+  }
+  return 0
+}
+
+// Watch 9.0.5 reserve (aligned with live Watch QQ 9.0.5 passive captures & poc-watch-qq):
+//   f9=1 f11=2052 f14=0 [(f21&2)!=0: f15=TraceParent(00-..-00)] [f16=uid]
+//   f19=1 f20=3 f21=(34|2|0) f23={1:"client_conn_seq",2:connTs} [f24=SecInfo] f26=100
+//   Omits f12 (QIMEI36 is never sent in real Watch 9.0.5 SSOReserveField).
+export function buildWatchReservedField(
+  uid?: string,
+  signResult?: SignResult | null,
+  _qimei36: string = '',
+  cmd: string = '',
+  connTs: number = Math.floor(Date.now() / 1000),
+): Buffer {
+  const f21 = watchReserveMessageType(cmd)
+  const parts: Buffer[] = [
+    encodeVarintField(9, 1),
+    encodeVarintField(11, 2052),
+    encodeVarintField(14, 0),
+  ]
+  if ((f21 & 2) !== 0) {
+    parts.push(encodeString(15, generateTraceParent('00', '00')))
+  }
   if (uid) parts.push(encodeString(16, uid))
-  parts.push(encodeVarintField(21, 32))
+  parts.push(encodeVarintField(19, 1))
+  parts.push(encodeVarintField(20, 3))
+  parts.push(encodeVarintField(21, f21))
+  const ccs = Buffer.concat([
+    encodeString(1, 'client_conn_seq'),
+    encodeString(2, String(connTs)),
+  ])
+  parts.push(encodeLengthDelimited(23, ccs))
   if (signResult) parts.push(encodeSecInfo(signResult))
   parts.push(encodeVarintField(26, 100))
   return Buffer.concat(parts)
@@ -224,7 +281,7 @@ export function buildReservedFieldForVariant(
     case 'macos':
       return buildMacosReservedField(opts.guidHex ?? '', uid, signResult)
     case 'watch':
-      return buildWatchReservedField(uid, signResult, opts.qimei36 ?? '')
+      return buildWatchReservedField(uid, signResult, opts.qimei36 ?? '', opts.cmd ?? '', opts.connTs)
     case 'linux': {
       const cmd = opts.cmd ?? ''
       // PushResp has no TraceParent either, like o3 cmds (checked against a real capture)

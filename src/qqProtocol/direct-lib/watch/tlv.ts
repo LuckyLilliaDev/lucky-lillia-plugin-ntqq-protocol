@@ -54,7 +54,7 @@ function tlvD1(devName: string): Buffer {
   return Buffer.concat([pbStr(1, inner), pbStr(4, Buffer.from([0x30, 0x01]))])
 }
 
-export function buildWatchFetchTlvs(guid: Buffer): Buffer {
+export function buildWatchFetchTlvs(guid: Buffer, devName?: string): Buffer {
   const w = new TlvWriter()
   w.addTlv(0x16, tlv16(guid))
   w.addTlv(0x1B, tlv1b())
@@ -63,7 +63,7 @@ export function buildWatchFetchTlvs(guid: Buffer): Buffer {
   w.addTlv(0x33, guid)
   w.addTlvUint32(0x35, P.ssoVersionTransEmp) // = 8 (device-risk 值)
   w.addTlvUint32(0x66, P.ssoVersionTransEmp)
-  w.addTlv(0xD1, tlvD1(DEV_NAME))
+  w.addTlv(0xD1, tlvD1(devName || DEV_NAME))
   return w.build()
 }
 
@@ -114,13 +114,16 @@ export interface WatchLoginInputs {
   noPicSig: Buffer
   q16: string
   androidId: string
+  /** Optional 54B TLV 0x544 (`Dandelion.energy("810_9", salt42)`) computed via native `.node` + ManagerServer. */
+  tlv544?: Buffer | null
+  deviceName?: string
 }
 
-/** wtlogin.login body: u16(0x09) + tlv_pack([21 TLV])。*/
+/** wtlogin.login body: u16(0x09) + tlv_pack([21/22 TLV, including TLV 0x544 when supplied]). */
 export function buildWatchLoginBody(i: WatchLoginInputs): Buffer {
   // 内层 T144 = TEA(tgtgtKey, tlv_pack([16E devName, 147, 128, 124]))
   const inner = new TlvWriter()
-  inner.addTlv(0x16E, Buffer.from(DEV_NAME))
+  inner.addTlv(0x16E, Buffer.from(i.deviceName || DEV_NAME))
   inner.addTlv(0x147, tlv147())
   inner.addTlv(0x128, tlv128(i.guid))
   inner.addTlv(0x124, Buffer.alloc(12))
@@ -152,6 +155,9 @@ export function buildWatchLoginBody(i: WatchLoginInputs): Buffer {
   w.addTlv(0x516, u32(0))
   w.addTlv(0x521, t521)
   w.addTlv(0x16A, i.noPicSig)
+  if (i.tlv544 && i.tlv544.length > 0) {
+    w.addTlv(0x544, i.tlv544)
+  }
   w.addTlv(0x545, Buffer.from(i.q16))
 
   return Buffer.concat([u16(0x09), w.build()])

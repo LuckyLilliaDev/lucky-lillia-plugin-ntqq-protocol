@@ -3,7 +3,8 @@ import { TcpConnection } from './connection'
 import { buildServicePacket, buildServicePacket13, parseServicePacket, EncryptType, PacketContext, SsoPacket } from './packet'
 import { generateEcdhKeyPair, EcdhKeyPair } from './ecdh'
 import { generateWatchEcdhKeyPair } from './watch/ecdh'
-import { requestSign, setupSign, setSignMachineGuid, acquireSignToken, acquireMacosEskOnly, acquireMobileEskOnly, clearMobileO3Channel, startLinuxSsoReport, stopLinuxSsoReport, buildLinuxXwidBody, signLinuxXwidBurst, startMacosSsoReport as runMacosSsoReport, macosEasyLogin as runMacosEasyLogin, SignResult, type MacosEskState } from './sign'
+import { requestSign, setupSign, setSignMachineGuid, acquireSignToken, acquireMacosEskOnly, acquireMobileEskOnly, clearMobileO3Channel, acquireWatchPreLoginO3, clearWatchO3Channel, startWatchSsoReport as runWatchSsoReport, startLinuxSsoReport, stopLinuxSsoReport, buildLinuxXwidBody, signLinuxXwidBurst, startMacosSsoReport as runMacosSsoReport, macosEasyLogin as runMacosEasyLogin, SignResult, type MacosEskState } from './sign'
+import { loadWatchDevice } from './watch/qimei'
 import { getMacosDevice } from './macosDevice'
 import type { PersistedSession } from './session'
 import { AppInfo, DeviceInfo } from './appInfo'
@@ -97,6 +98,9 @@ export class DirectProtocolClient extends EventEmitter {
   private macosEskState: MacosEskState | null = null
   // iOS / HarmonyOS ESK state (token1 + ttl; O3 channel keys stay strictly in native .node)
   private mobileEskState: MacosEskState | null = null
+  // Watch 9.0.5 O3 state & server-echoed connection cookie (O3 keys stay strictly in native .node)
+  private watchEskState: MacosEskState | null = null
+  private watchCookie: Buffer = Buffer.alloc(0)
   private mobileDevice: MobileDevice | null = null
   private mobileDeviceProfile: string | null = null
   private profileName: string
@@ -139,7 +143,10 @@ export class DirectProtocolClient extends EventEmitter {
       this.connEpoch++
       this.macosEskState = null
       this.mobileEskState = null
+      this.watchEskState = null
+      this.watchCookie = Buffer.alloc(0)
       if (isMobileFamily(getActiveProfile().family)) clearMobileO3Channel()
+      if (getActiveProfile().family === 'watch') clearWatchO3Channel()
       this.emit('close')
     })
   }
@@ -158,11 +165,13 @@ export class DirectProtocolClient extends EventEmitter {
         const req = Buffer.from(body)
         // ESK / SA 真机走 enc0x02 零钥通道, 用登录后默认的 enc0x01 SA 会返 1001。A2 分支要登录凭证,
         // 必须 enc0x01 + d2 (走零钥回 -10005), 所以给 undefined 让 sendCommand 按 session 选。
-        // macOS 的 .o3.report. 和 login.ecdh 真机恒为 enc0x02
+        // macOS 的 .o3.report. 和 login.ecdh 真机恒为 enc0x02; Watch 的 .o3.report. 真机恒为 enc0x02
         const isMacos = getActiveProfile().name === 'macos'
+        const isWatch = getActiveProfile().family === 'watch'
         const enc =
           (cmd.includes('.o3.ecdh_access.') && !cmd.includes('SsoSecureA2')) ||
-          (isMacos && (cmd.includes('.o3.report.') || cmd.includes('login.ecdh')))
+          (isMacos && (cmd.includes('.o3.report.') || cmd.includes('login.ecdh'))) ||
+          (isWatch && cmd.includes('.o3.report.'))
             ? EncryptType.EncryptEmpty
             : undefined
         // signToken 是本命令 SecInfo sf2 的签名 token: SA 带 token1, 其它为空
@@ -183,7 +192,10 @@ export class DirectProtocolClient extends EventEmitter {
     if (this.conn.isConnected) this.disconnect()
     this.macosEskState = null
     this.mobileEskState = null
+    this.watchEskState = null
+    this.watchCookie = Buffer.alloc(0)
     clearMobileO3Channel()
+    clearWatchO3Channel()
     this.mobileDevice = null
     this.mobileDeviceProfile = null
     this.unsupportedCmds.clear()
@@ -214,6 +226,12 @@ export class DirectProtocolClient extends EventEmitter {
         logger.warn(`[MobileDevice] init failed: ${(e as Error).message}`)
       })
       await this.sendCorrectTime()
+    } else if (getActiveProfile().family === 'watch') {
+      await loadWatchDevice(this.guid).catch((e) => {
+        logger.warn(`[WatchDevice] init failed: ${(e as Error).message}`)
+      })
+      await this.sendWatchPhSigCheck()
+      await this.ensureWatchPreLoginO3()
     } else {
       // Heartbeat.Alive 是 NT 端后续命令的前置包
       await this.sendHeartbeat()
@@ -242,13 +260,51 @@ export class DirectProtocolClient extends EventEmitter {
     })
   }
 
+  /** Watch 9.0.5: send unsigned empty-body PhSigLcId.Check right after TCP connect to obtain cookie. */
+  private async sendWatchPhSigCheck(): Promise<void> {
+    if (getActiveProfile().family !== 'watch') return
+    try {
+      await this.sendCommand('PhSigLcId.Check', Buffer.alloc(0), EncryptType.EncryptEmpty, 3000, true)
+    } catch (e) {
+      logger.debug(`[Watch] PhSigLcId.Check skipped/failed: ${(e as Error).message}`)
+    }
+  }
+
+  private liveWatchEsk(): MacosEskState | null {
+    const esk = this.watchEskState
+    return esk && Date.now() < esk.expiresAt ? esk : null
+  }
+
+  /** Watch 9.0.5: pre-login O3 cold start (GetSecConf -> startup SsoReport -> ESK getToken). */
+  private async ensureWatchPreLoginO3(): Promise<MacosEskState | null> {
+    if (getActiveProfile().family !== 'watch' || !this.config.authToken) return null
+    const live = this.liveWatchEsk()
+    if (live) return live
+    const epoch = this.connEpoch
+    try {
+      const esk = await acquireWatchPreLoginO3(this.guid, AppInfo.qua)
+      if (!esk || epoch !== this.connEpoch) return null
+      this.watchEskState = esk
+      logger.info(`[SignToken][watch] pre-login O3 acquired (token ${esk.token.length}B) ttl=${esk.ttlSecs}s`)
+      return esk
+    } catch (e) {
+      logger.warn(`[SignToken][watch] pre-login O3 failed: ${(e as Error).message}`)
+      return null
+    }
+  }
+
   /**
-   * macOS / iOS / HarmonyOS: ESK right after connect, before login / session restore, as real clients do.
+   * macOS / iOS / HarmonyOS / Watch: ESK right after connect, before login / session restore, as real clients do.
    * Failures only warn: the post-login token acquire retries it.
    */
   async acquirePreLoginToken(): Promise<void> {
-    if (isMobileFamily(getActiveProfile().family)) {
+    const family = getActiveProfile().family
+    if (isMobileFamily(family)) {
       await this.ensureMobileEsk()
+      return
+    }
+    if (family === 'watch') {
+      await this.ensureWatchPreLoginO3()
       return
     }
     await this.ensureMacosEsk()
@@ -338,6 +394,10 @@ export class DirectProtocolClient extends EventEmitter {
     if (isMobileFamily(profile.family)) {
       if (cmd === 'trpc.o3.ecdh_access.EcdhAccess.SsoEstablishShareKey') return undefined
       return this.session?.signToken12B || this.liveMobileEsk()?.token
+    }
+    if (profile.family === 'watch') {
+      if (cmd === 'trpc.o3.ecdh_access.EcdhAccess.SsoEstablishShareKey') return undefined
+      return this.session?.signToken12B || this.liveWatchEsk()?.token || undefined
     }
     if (profile.name !== 'macos') return this.session?.signToken12B
     if (!this.session || cmd.includes('ecdh_access')) return undefined
@@ -533,6 +593,7 @@ export class DirectProtocolClient extends EventEmitter {
       buildVer: this.config.buildVer,
       qimei36: mobile ? (this.mobileDevice?.qimei36 || '') : undefined,
       connTs: this.connTs,
+      cookie: getActiveProfile().family === 'watch' ? this.watchCookie : undefined,
     }
   }
 
@@ -558,11 +619,15 @@ export class DirectProtocolClient extends EventEmitter {
     let tTokenDone = t0
     let tSignDone = t0
 
-    // skipSign: watch 的 trans_emp 签了会被拒绝扫码授权
+    // skipSign: watch 的 trans_emp 签了会被拒绝扫码授权; watch 空体命令也不签
     let signResult: SignResult | null = null
-    if (!skipSign && this.config.authToken && cmdNeedsSign(cmd, profile.name)) {
-      // Pre-login ESK must not attach an unbound uin; NTLogin uses outerUinOverride (bound via /api/bu).
-      const isPreLoginEsk = !this.session && cmd === 'trpc.o3.ecdh_access.EcdhAccess.SsoEstablishShareKey'
+    const skipEmptyWatch = profile.family === 'watch' && payload.length === 0
+    if (!skipSign && !skipEmptyWatch && this.config.authToken && cmdNeedsSign(cmd, profile.name)) {
+      // Pre-login ESK & Watch startup SsoReport must not attach an unbound uin; NTLogin uses outerUinOverride (bound via /api/bu).
+      const isPreLoginEsk = !this.session && (
+        cmd === 'trpc.o3.ecdh_access.EcdhAccess.SsoEstablishShareKey'
+        || (profile.family === 'watch' && cmd === 'trpc.o3.report.Report.SsoReport')
+      )
       const uin = isPreLoginEsk
         ? undefined
         : (this.session?.uin
@@ -647,6 +712,9 @@ export class DirectProtocolClient extends EventEmitter {
       return
     }
     if (isDebugEnabled()) this.frameArriveAt.set(parsed.seq, tArrive)
+    if (getActiveProfile().family === 'watch' && (!parsed.retCode || parsed.retCode === 0) && parsed.cookie?.length) {
+      this.watchCookie = parsed.cookie
+    }
     const pending = this.pendingPackets.get(parsed.seq)
     if (pending) {
       clearTimeout(pending.timeout)
@@ -814,10 +882,22 @@ export class DirectProtocolClient extends EventEmitter {
     this.startAuxTelemetryLoop()
   }
 
-  /** linux 循环发, macos 一次性爆发 */
+  /** linux / watch 循环发, macos 一次性爆发 */
   startSsoReport(): void {
     void this.startLinuxSsoReportLoop()
     void this.startMacosSsoReport()
+    void this.startWatchSsoReportLoop()
+  }
+
+  /** Watch 9.0.5: periodic 5h host SsoReport loop inside native .node. */
+  async startWatchSsoReportLoop(): Promise<void> {
+    if (getActiveProfile().family !== 'watch' || !this.session || !this.config.authToken) return
+    const dev = await loadWatchDevice(this.guid).catch(() => null)
+    await runWatchSsoReport({
+      qua: AppInfo.qua,
+      guidHex: this.guid.toString('hex'),
+      qimei36: dev?.qimei36 ?? '',
+    })
   }
 
   /** sec_init + channel_report + env_detect + login */
@@ -934,8 +1014,6 @@ export class DirectProtocolClient extends EventEmitter {
 
   /** 按服务端给的 TTL 续期。token 不落盘, 每次启动都要首拉; 空 token (403 软降级) 不刷 */
   private async ensureSignTokenFresh(uin: number | undefined): Promise<void> {
-    // watch 的 token 随 sign 一起返回, sign-service 也没有 /token/* (取必 404)
-    if (getActiveProfile().family === 'watch') return
     if (!this.session || !uin || !this.config.authToken) return
     if (this.session.signTokenExpiresAt) {
       const expired = Date.now() >= this.session.signTokenExpiresAt
@@ -948,14 +1026,20 @@ export class DirectProtocolClient extends EventEmitter {
     this.signTokenRefreshInflight = (async () => {
       try {
         this.signTokenLastFetchAt = Date.now()
-        const isMobile = isMobileFamily(getActiveProfile().family)
-        // macOS & mobile: A2+SA2 need this connection's native ESK channel; a renewal past its TTL re-runs ESK first.
-        const esk = isMobile ? await this.ensureMobileEsk() : await this.ensureMacosEsk()
+        const family = getActiveProfile().family
+        const isMobile = isMobileFamily(family)
+        const isWatch = family === 'watch'
+        // macOS / mobile / watch: A2+SA2 need this connection's native ESK channel; a renewal past its TTL re-runs ESK first.
+        const esk = isMobile
+          ? await this.ensureMobileEsk()
+          : isWatch
+            ? await this.ensureWatchPreLoginO3()
+            : await this.ensureMacosEsk()
         const { token, ttlSecs } = await acquireSignToken(
           uin,
           AppInfo.qua,
           esk,
-          isMobile ? { guid: this.guid, currentToken: this.session?.signToken12B || esk?.token } : undefined,
+          (isMobile || isWatch) ? { guid: this.guid, currentToken: this.session?.signToken12B || esk?.token } : undefined,
         )
         if (this.session) {
           this.session.signToken12B = token

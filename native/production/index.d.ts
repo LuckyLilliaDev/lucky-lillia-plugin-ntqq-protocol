@@ -79,6 +79,16 @@ export declare function buildXwidBody(qua: string, reportId?: string | undefined
 /** Clear the cached mobile O3 channel (called when the TCP connection closes). */
 export declare function clearMobileO3Channel(): void
 
+/** Clear the connection-scoped Watch O3 session and stop periodic `SsoReport` on disconnect. */
+export declare function clearWatchO3Channel(): void
+
+/**
+ * Assemble the exact 42-byte `tlv_t544` `salt` (`Loicq/wlogin_sdk/request/{j,c0}->a`,
+ * including `[38..42] = [0; 4]`) inside native Rust and request server-side `Dandelion.energy`
+ * signing from `ManagerServer`.
+ */
+export declare function computeWatchTlv544(args: WatchTlv544Args): Promise<Buffer>
+
 /**
  * Register a real HarmonyOS QIMEI36 online via `/ola/v2` through the user's own egress IP.
  * Cached per `(seedHex, isPhone)` for the process lifetime; callers can hydrate with `setHarmonyQimei`.
@@ -128,6 +138,24 @@ export declare function getMobileEskToken(args: MobileEstablishArgs): Promise<Mo
  * Reuses or upgrades the cached native O3 channel and keeps all keys inside Rust.
  */
 export declare function getMobileLoginToken(args: MobileLoginTokenArgs): Promise<MobileTokenResult>
+
+/**
+ * Post-login / renewal Watch O3 token upgrade (`SsoSecureA2Establish` -> `SsoSecureA2Access`).
+ * Reuses or upgrades the cached native `O3Session` and keeps all channel keys inside Rust.
+ */
+export declare function getWatchLoginToken(args: WatchO3Args): Promise<WatchO3Result>
+
+/**
+ * Cold-start / pre-login Watch O3 bootstrap (`ESK("GetSecConf")` -> startup `SsoReport`s ->
+ * `ESK("getToken")`), matching live Watch QQ 9.0.5 cold-start order (`TX[2..8]`).
+ */
+export declare function getWatchPreLoginO3(args: WatchO3Args): Promise<WatchO3Result>
+
+/**
+ * Register Android Watch QIMEI (`q16` / `q36`) via `/ola/android` using the local
+ * outbound network so every device registers independently.
+ */
+export declare function getWatchQimei(args: WatchQimeiArgs): Promise<WatchQimeiResult>
 
 /** Build and decrypt Windows ESK locally, relaying only the QQ packet through the bot. */
 export declare function getWindowsEskToken(args: WindowsEskTokenArgs): Promise<WindowsTokenResult>
@@ -417,6 +445,9 @@ export interface SetMacosQimeiArgs {
  */
 export declare function setUin(uin: number): Promise<void>
 
+/** Synchronize persisted Watch device metadata (e.g. `device_blob_clock_ns`) into native state. */
+export declare function setWatchDeviceState(args: WatchDeviceStateArgs): void
+
 /** logger 回调入参: (level, message). level 是 "warn" / "error". */
 export interface SignLog {
   level: string
@@ -492,6 +523,21 @@ export interface StartSsoReportMacosArgs {
   appDir?: string
 }
 
+/**
+ * Start periodic Watch QQ 9.0.5 `SsoReport` background telemetry (5h `host` heartbeat,
+ * matching `poc-watch-qq`). Idempotent while active; stopped by `stopSsoReport()` or
+ * `clearWatchO3Channel()`.
+ */
+export declare function startSsoReportWatch(args: StartSsoReportWatchArgs): Promise<void>
+
+export interface StartSsoReportWatchArgs {
+  qua?: string
+  guidHex: string
+  qimei36?: string
+  /** Host check report interval in milliseconds (defaults to 5 hours = 18_000_000 ms). */
+  hostIntervalMs?: number
+}
+
 /** 停止 SsoReport 循环 (登出/断线时调)。napi 名: stopSsoReport */
 export declare function stopSsoReport(): void
 
@@ -514,6 +560,65 @@ export interface ValidateAuthTokenArgs {
    * 所以校验和签名永远指向同一个 manager (dev build 下 cdn 被忽略, base_url 编译期锁 localhost)。
    */
   cdn?: string
+}
+
+export interface WatchDeviceStateArgs {
+  /**
+   * Persisted `device_blob` creation timestamp in nanoseconds as a decimal u64 string
+   * (avoids JS 53-bit number precision loss).
+   */
+  deviceBlobClockNs?: string
+}
+
+export interface WatchO3Args {
+  /** 16-byte machine GUID (32 hex chars). */
+  guidHex: string
+  /** Watch QIMEI36 (empty allowed if registration failed). */
+  qimei36?: string
+  /** Watch device model / name (defaults to `LuckyLillia-<guid6>`). */
+  deviceName?: string
+  /** Watch QUA (defaults to `V1_WAT_SQ_9.0.3_0_IDC_B`). */
+  qua?: string
+  /** Optional current active 12B token (for post-login `A2Access` rotation/renewal). */
+  currentToken?: string
+}
+
+export interface WatchO3Result {
+  /** Active 12B ASCII O3 token (`token1` pre-login, `token2` post-login). */
+  token: string
+  /** Renewal TTL in seconds. */
+  ttlSecs: number
+  /** Whether `GetSecConf` succeeded and updated `SecConfState`. */
+  secConfReceived: boolean
+  /** Dynamic command whitelist entries returned by `GetSecConf`. */
+  dynamicWhitelist: Array<string>
+}
+
+export interface WatchQimeiArgs {
+  /** 16-byte machine GUID (32 hex chars). */
+  guidHex: string
+  /** Optional Watch device model name (defaults to `LuckyLillia-<guid6>`). */
+  model?: string
+}
+
+export interface WatchQimeiResult {
+  qimei16: string
+  qimei36: string
+}
+
+export interface WatchTlv544Args {
+  /** Target QQ UIN for `wtlogin.login` / `wtlogin.exchange_emp`. */
+  uin: number
+  /** 16-byte machine GUID (32 hex chars). */
+  guidHex: string
+  /** 32-byte Watch `device32` (64 hex chars). */
+  device32Hex: string
+  /** wtlogin sub-command (`0x09` for `wtlogin.login`, `0x0f` for `wtlogin.exchange_emp`). */
+  subCmd?: number
+  /** `Dandelion.energy` module ID (`"810_9"` or `"810_f"`). */
+  moduleId?: string
+  /** Watch QUA (defaults to `V1_WAT_SQ_9.0.3_0_IDC_B`). */
+  qua?: string
 }
 
 export interface WindowsEskTokenArgs {

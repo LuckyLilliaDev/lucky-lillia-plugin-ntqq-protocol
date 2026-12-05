@@ -6,7 +6,7 @@
   },
   "variant": "production",
   "target": "x86_64-pc-windows-msvc",
-  "buildId": "29247326-0c9d-40ae-930a-90e676b379f9",
+  "buildId": "11297821-e497-4a30-9e89-d5c79905c5f2",
   "profile": "release",
   "protection": {
     "kind": "vmprotect",
@@ -34,8 +34,8 @@
     "instructions": {
       "auth_client_operation": 142,
       "auth_commit_binding": 37,
-      "auth_confirm_info": 1467,
-      "auth_confirm_operation": 317,
+      "auth_confirm_info": 222,
+      "auth_confirm_operation": 315,
       "auth_confirmation_lifetime": 10,
       "auth_credentials_generation": 31,
       "auth_http_status": 60,
@@ -52,7 +52,7 @@
     },
     "exportsPreserved": true,
     "sdkImportsRemoved": true,
-    "sourceSha256": "611f526c9c17e6e6d83d47298ec4ce789cf70441cd8e490a9689233e9a19c164",
+    "sourceSha256": "9da91cb582099a09f29e075ab2b674bb8a45da9d2c3f6a1d20e844660ec04b32",
     "profileSha256": "2f65aabc78c54974b88c4abf826a41b1430dd1e1a5480c8a26e9678110910218",
     "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
     "target": "x86_64-pc-windows-msvc",
@@ -64,6 +64,6 @@
   "addon": "LuckyLillia.NTQQ.node",
   "sidecar": null,
   "files": {
-    "LuckyLillia.NTQQ.node": "df9629628978f1772c19dce2ff69a851f96a8b45a6e52654314a927ac619542e"
+    "LuckyLillia.NTQQ.node": "c46efc3e10e4e5b662ced11588120a753760cf91d29e154204c7d2bf373161bd"
   }
 }

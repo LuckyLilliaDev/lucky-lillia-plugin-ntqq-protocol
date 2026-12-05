@@ -9,6 +9,8 @@ import { teaEncrypt, teaDecrypt } from './tea'
 import { AppInfo, DeviceInfo } from './appInfo'
 import { getActiveProfile } from './profiles'
 import { buildWatchFetchFrame, buildWatchPollFrame, buildWatchLoginFrame } from './watch/request'
+import { loadWatchDevice } from './watch/qimei'
+import { computeWatchTlv544 } from './sign'
 import { recordKey } from './packetDump'
 
 export enum QrCodeState {
@@ -133,7 +135,8 @@ function buildCode2dPacket(subCommand: number, tlv: Buffer): Buffer {
 export async function fetchQrCode(client: DirectProtocolClient): Promise<QrCodeResult> {
   // watch: 独立的 21-TLV/P-256 拉码帧, 且 trans_emp 不签名 (skipSign)
   if (getActiveProfile().family === 'watch') {
-    const resp = await client.sendCommand(Cmd.Login.ScanCode, buildWatchFetchFrame(client), EncryptType.EncryptEmpty, 10000, true)
+    const dev = await loadWatchDevice(client.getGuid()).catch(() => null)
+    const resp = await client.sendCommand(Cmd.Login.ScanCode, buildWatchFetchFrame(client, dev?.deviceName), EncryptType.EncryptEmpty, 10000, true)
     return parseTransEmp31Response(resp.payload, client.getEcdhShareKey())
   }
 
@@ -234,13 +237,18 @@ export async function loginWithQrResult(
   recordKey('tgtgtKey', qrResult.tgtgtKey, 'TLV 0x1E of the confirmed poll; TEA key of TLV 0x144 / 0x119')
   recordKey('tempPassword', qrResult.tempPassword, 'TLV 0x18 (A1), sent as TLV 0x106')
 
-  // watch: 独立的 21-TLV / P-256 登录帧, 仍要签名
+  // watch: 独立的 22-TLV (含 TLV 0x544) / P-256 登录帧, 仍要签名
   if (getActiveProfile().family === 'watch') {
+    const dev = await loadWatchDevice(client.getGuid()).catch(() => null)
+    const tlv544 = await computeWatchTlv544(Number(qrResult.uin), client.getGuid(), AppInfo.qua, 0x09)
     const frame = buildWatchLoginFrame(client, {
       uin: qrResult.uin,
       tgtgtKey: qrResult.tgtgtKey,
       tempPassword: qrResult.tempPassword,
       noPicSig: qrResult.noPicSig,
+      tlv544,
+      q16: dev?.qimei16,
+      deviceName: dev?.deviceName,
     })
     const resp = await client.sendCommand(Cmd.Login.Login, frame, EncryptType.EncryptEmpty, 15000)
     const result = parseLoginResponse(resp.payload, client.getEcdhShareKey(), qrResult.tgtgtKey)

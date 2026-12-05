@@ -46,7 +46,9 @@ export const WATCH_PROFILE: ProtocolProfile = {
   wtLoginFrameVer: 0,
 
   ssoProtocolVersion: 10,
-  ssoHeadVersion: 'testrevision',
+  ssoHeadField12: 537258298, // Watch Classic10 SSO head [8..12] 重复 subAppId
+  ssoFixedHeader: Buffer.from([0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00]),
+  ssoHeadVersion: '||Atestrevision',
   reserveVariant: 'watch',
 
   watch: {

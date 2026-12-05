@@ -46,6 +46,21 @@ export interface NativeSign {
   getMobileLoginToken?(args: MobileLoginTokenArgs): Promise<MobileTokenResult>
   /** 连接断开时清理 .node 内缓存的移动端 O3 通道 */
   clearMobileO3Channel?(): void
+  // ---- Watch (Android 手表 9.0.5): QIMEI / O3 / SecConf / TLV 0x544 / SsoReport 全留在 .node 内 ----
+  /** Watch 在线取号 (/ola/android, 走本机出口) */
+  getWatchQimei?(args: WatchQimeiArgs): Promise<WatchQimeiResult>
+  /** 同步持久化的 Watch device_blob 创建时间戳到原生状态 */
+  setWatchDeviceState?(args: WatchDeviceStateArgs): void
+  /** Watch 登录前冷启动 O3: ESK(GetSecConf) -> 启动 SsoReport -> ESK(getToken) */
+  getWatchPreLoginO3?(args: WatchO3Args): Promise<WatchO3Result>
+  /** Watch 登录后/续期 O3: A2Establish + A2Access 刷新 token2 */
+  getWatchLoginToken?(args: WatchO3Args): Promise<WatchO3Result>
+  /** 在 .node 拼 42B salt42 并向服务端签算 wtlogin TLV 0x544 (Dandelion.energy 810_9 / 810_f) */
+  computeWatchTlv544?(args: WatchTlv544Args): Promise<Buffer>
+  /** 启动 Watch 周期性 SsoReport 遥测 (5h host) */
+  startSsoReportWatch?(args: StartSsoReportWatchArgs): Promise<void>
+  /** 连接断开时清理 .node 内缓存的 Watch O3 通道 */
+  clearWatchO3Channel?(): void
 }
 
 export interface LinuxEskTokenArgs {
@@ -266,4 +281,50 @@ export interface MobileLoginTokenArgs {
 export interface MobileTokenResult {
   token: string
   ttlSecs: number
+}
+
+
+export interface WatchQimeiArgs {
+  guidHex: string
+  model?: string
+}
+
+export interface WatchQimeiResult {
+  qimei16: string
+  qimei36: string
+}
+
+export interface WatchDeviceStateArgs {
+  deviceBlobClockNs?: string
+}
+
+export interface WatchO3Args {
+  guidHex: string
+  qimei36?: string
+  deviceName?: string
+  qua?: string
+  currentToken?: string
+}
+
+export interface WatchO3Result {
+  token: string
+  ttlSecs: number
+  secConfReceived: boolean
+  dynamicWhitelist: string[]
+}
+
+export interface WatchTlv544Args {
+  uin: number
+  guidHex: string
+  device32Hex: string
+  subCmd?: number
+  moduleId?: string
+  qua?: string
+}
+
+export interface StartSsoReportWatchArgs {
+  qua?: string
+  guidHex: string
+  qimei36?: string
+  hostIntervalMs?: number
 }
