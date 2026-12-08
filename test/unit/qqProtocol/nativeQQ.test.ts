@@ -13,10 +13,15 @@ const fixture = vi.hoisted(() => ({
   constructed: vi.fn(), start: vi.fn(), stop: vi.fn(), health: vi.fn(), send: vi.fn(), qr: vi.fn(), token: vi.fn(),
   watcherStart: vi.fn(), watcherStop: vi.fn(), watcherCheck: vi.fn(),
   list: vi.fn(), hasList: false, quickLogin: vi.fn(), hasQuickLogin: true,
+  hasNativeQQ: true, nativeQqBuildInfo: true as boolean | undefined,
 }))
 vi.mock('../../../src/native', () => ({ getNativeAddon: () => ({
   getNativeDirectory: () => '/verified/native',
-  NativeQQ: class {
+  getNativeBuildInfo: () => ({
+    package: 'lucky-lillia-node', version: '0.1.0', variant: 'production', target: 'linux-x64-glibc', buildId: 'test',
+    ...(fixture.nativeQqBuildInfo !== undefined ? { nativeQq: fixture.nativeQqBuildInfo } : {}),
+  }),
+  NativeQQ: fixture.hasNativeQQ ? class {
     constructor() { fixture.constructed() }
     start = async (options: unknown, callback: (event: any) => void) => { fixture.callback = callback; await fixture.start(options) }
     stop = fixture.stop
@@ -26,7 +31,7 @@ vi.mock('../../../src/native', () => ({ getNativeAddon: () => ({
     getQuickLoginList = fixture.hasList ? fixture.list : undefined
     quickLogin = fixture.hasQuickLogin ? fixture.quickLogin : undefined
     setAuthToken = fixture.token
-  },
+  } : undefined,
 }) }))
 // The QQ a launch starts is the machine's: one is found unless a test says otherwise
 vi.mock('../../../src/qqPath', () => ({ detectQQPath: vi.fn(async () => '/opt/QQ/qq') }))
@@ -42,6 +47,8 @@ beforeEach(() => {
   fixture.callback = undefined
   fixture.hasList = false
   fixture.hasQuickLogin = true
+  fixture.hasNativeQQ = true
+  fixture.nativeQqBuildInfo = true
   fixture.quickLogin.mockResolvedValue({ code: 0 })
   fixture.health.mockResolvedValue({ sessionStatus: 'running', auth_token_set: false })
   fixture.qr.mockResolvedValue({ code: 1 })
@@ -471,5 +478,26 @@ describe('launching QQ', () => {
     expect(fixture.stop).toHaveBeenCalledTimes(1)
     await protocol.launch()
     expect(protocol.get_is_connected()).toBe(true)
+  })
+
+  it('rejects cleanly when running on Android or when the native addon omits NativeQQ', async () => {
+    fixture.hasNativeQQ = false
+    await expect(new NativeQQProtocol(new Context())['start']()).rejects.toThrow('当前原生包仅支持纯协议模式')
+
+    fixture.hasNativeQQ = true
+    fixture.nativeQqBuildInfo = false
+    await expect(new NativeQQProtocol(new Context())['start']()).rejects.toThrow('当前原生包仅支持纯协议模式')
+
+    fixture.nativeQqBuildInfo = true
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+    Object.defineProperty(process, 'platform', { value: 'android', configurable: true })
+    try {
+      const androidProtocol = new NativeQQProtocol(new Context())
+      await expect(androidProtocol['start']()).rejects.toThrow('Android 平台仅支持纯协议模式')
+      await expect(androidProtocol.launch()).rejects.toThrow('Android 平台仅支持纯协议模式')
+      expect(fixture.constructed).not.toHaveBeenCalled()
+    } finally {
+      if (originalPlatform) Object.defineProperty(process, 'platform', originalPlatform)
+    }
   })
 })

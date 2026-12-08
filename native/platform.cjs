@@ -2,14 +2,44 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createRequire } = require('node:module')
-const { TARGETS } = require('./production/targets.cjs')
+const { TARGETS: BUNDLED_TARGETS } = require('./production/targets.cjs')
+
+// Keep aligned with LuckyLillia.node's scripts/templates/targets.cjs so android-arm64 resolves
+// cleanly even before a synced native/production/targets.cjs includes it.
+const EXTRA_TARGETS = Object.freeze({
+  'android-arm64': Object.freeze({
+    triple: 'aarch64-linux-android',
+    platform: 'android',
+    arch: 'arm64',
+    sidecar: null,
+    sidecarOptional: true,
+    nativeQq: false,
+  }),
+})
+
+const KNOWN_TARGETS = Object.freeze({ ...EXTRA_TARGETS, ...BUNDLED_TARGETS })
+
+function allPlatformTargets(pkg) {
+  return Object.fromEntries(Object.entries(KNOWN_TARGETS).map(([directory, target]) => {
+    const key = [target.platform, target.arch, target.libc].filter(Boolean).join('-')
+    return [key, {
+      package: pkg.name + '-' + key,
+      directory,
+      os: [target.platform],
+      cpu: [target.arch],
+      ...(target.libc ? { libc: [target.libc] } : {}),
+      nativeQq: target.nativeQq !== false,
+    }]
+  }))
+}
 
 // Binary directories are an implementation detail of this plugin. npm sees only standard optional dependencies.
 function platformPackages(pkg) {
-  return Object.fromEntries(Object.entries(TARGETS).map(([directory, target]) => {
-    const key = [target.platform, target.arch, target.libc].filter(Boolean).join('-')
-    return [key, { package: pkg.name + '-' + key, directory }]
-  }).filter(([, target]) => Object.hasOwn(pkg.optionalDependencies || {}, target.package)))
+  return Object.fromEntries(
+    Object.entries(allPlatformTargets(pkg))
+      .filter(([, target]) => Object.hasOwn(pkg.optionalDependencies || {}, target.package))
+      .map(([key, target]) => [key, { package: target.package, directory: target.directory }]),
+  )
 }
 
 function platformKey(runtime = process) {
@@ -27,9 +57,11 @@ function platformKey(runtime = process) {
 function resolveNativeRoot(pluginRoot, bundledRoot, runtime = process) {
   const pkg = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'package.json'), 'utf8'))
   const key = platformKey(runtime)
+  const known = allPlatformTargets(pkg)[key]
+  if (!known) throw new Error(`${pkg.name}: unsupported native platform ${key}`)
+  if (fs.existsSync(path.join(bundledRoot, known.directory, 'build.json'))) return bundledRoot
   const target = platformPackages(pkg)[key]
   if (!target) throw new Error(`${pkg.name}: unsupported native platform ${key}`)
-  if (fs.existsSync(path.join(bundledRoot, target.directory, 'build.json'))) return bundledRoot
   const expected = pkg.optionalDependencies?.[target.package]
   if (expected !== pkg.version) throw new Error(`${pkg.name}: native dependency version mismatch`)
   try {
@@ -44,4 +76,4 @@ function resolveNativeRoot(pluginRoot, bundledRoot, runtime = process) {
   }
 }
 
-module.exports = { platformKey, platformPackages, resolveNativeRoot }
+module.exports = { KNOWN_TARGETS, allPlatformTargets, platformKey, platformPackages, resolveNativeRoot }

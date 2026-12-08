@@ -39,7 +39,12 @@ try {
     loader.inspectBundle(native, { target: target.directory })
     if (key === current) {
       const addon = loader.loadNative(native)
-      if (nt) assert.equal(typeof addon.NativeQQ, 'function')
+      if (nt) {
+        assert.equal(typeof addon.ping, 'function')
+        const { TARGETS } = require(path.join(native, 'targets.cjs'))
+        if (TARGETS[target.directory]?.nativeQq !== false) assert.equal(typeof addon.NativeQQ, 'function')
+        else assert.equal(addon.NativeQQ, undefined)
+      }
       else {
         assert.ok(addon.version()); assert.ok(addon.silkVersion())
         const audio = path.join(scratch, 'probe.wav')

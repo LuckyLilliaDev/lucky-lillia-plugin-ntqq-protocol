@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import path from 'node:path'
 import type { BridgeStatus, NativeQQRes, NativeQQResSendPB, NativeQQHealth, PBData, QQResourceUsage, ResListener } from './types'
-import { currentNativeQQ, getCdn, isDockerEnvironment } from '../support/utils/environment'
+import {
+  ADDON_NATIVE_QQ_UNSUPPORTED_MESSAGE,
+  ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE,
+  currentNativeQQ,
+  getCdn,
+  isDockerEnvironment,
+  isNativeQQPlatformSupported,
+} from '../support/utils/environment'
 import { DATA_DIR } from '../support/globalVars'
 import { getNativeAddon, type NativeQQ } from '../native'
 import { authTokenUtil } from '../support/authToken'
@@ -30,7 +37,14 @@ export class NativeQQProtocol extends QQProtocolBase {
   private resListeners = new Map<string, ResListener<any>>()
 
   protected async start(): Promise<void> {
+    if (!isNativeQQPlatformSupported()) {
+      throw new Error(ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE)
+    }
     const addon = getNativeAddon()
+    const buildInfo = typeof addon.getNativeBuildInfo === 'function' ? addon.getNativeBuildInfo() : undefined
+    if (buildInfo?.nativeQq === false || typeof addon.NativeQQ !== 'function') {
+      throw new Error(ADDON_NATIVE_QQ_UNSUPPORTED_MESSAGE)
+    }
     this.config = this.nativeConfig()
     this.native = new addon.NativeQQ()
     // Start QQ for an account given at launch or remembered by this instance, and in docker.
@@ -69,6 +83,7 @@ export class NativeQQProtocol extends QQProtocolBase {
    * press it. Again after a session stopped or failed; a second call while one starts waits for it.
    */
   public launch(): Promise<void> {
+    if (!isNativeQQPlatformSupported()) return Promise.reject(new Error(ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE))
     const native = this.native
     if (!native || this.disposed) return Promise.reject(new Error('NTQQ 协议没有在运行'))
     if (this.connected) return Promise.resolve()

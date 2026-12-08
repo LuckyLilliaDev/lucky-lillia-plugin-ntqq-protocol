@@ -8,7 +8,7 @@ import LaunchQQ from './LaunchQQ'
 import ProtocolSettings from './ProtocolSettings'
 import LoginMethod from './LoginMethod'
 import QQLogin from './QQLogin'
-import { LOGIN_MODES, protocolLabel, type BridgeStatus, type InteractiveLoginMethod, type LoginMode, type ProtocolId } from './loginOptions'
+import { DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT, LOGIN_MODES, protocolLabel, type BridgeStatus, type InteractiveLoginMethod, type LoginMode, type ProtocolId } from './loginOptions'
 
 interface LoginInfo {
   online: boolean
@@ -17,6 +17,10 @@ interface LoginInfo {
   mode: LoginMode
   /** The protocol service is up, and with it the login routes. */
   ntProtocol: boolean
+  /** Whether the host platform / native build supports NativeQQ desktop bridge (false on Android). */
+  nativeQQSupported?: boolean
+  /** Explanation shown when NativeQQ is not available on this host. */
+  nativeQQUnsupportedReason?: string
   protocol?: ProtocolId
   loginMethod?: InteractiveLoginMethod
   loginMethods?: InteractiveLoginMethod[]
@@ -152,6 +156,12 @@ const NTProtocolPage: React.FC = () => {
     body = <p className="text-sm text-theme-secondary">启用后在这里快速登录或扫码登录 QQ 账号</p>
   } else if (!info) {
     body = waiting('正在读取登录状态...')
+  } else if (info.mode === 'native' && info.nativeQQSupported === false) {
+    body = (
+      <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-400 text-sm">
+        {info.nativeQQUnsupportedReason || DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT}。请点上方「登录方式」的「更改」，切换为「纯协议」后保存。
+      </div>
+    )
   } else if (!info.ntProtocol) {
     body = entry?.state === 'failed'
       ? <p className="text-sm text-theme-secondary">NTQQ 协议没能启动，原因见上方提示</p>
@@ -211,7 +221,7 @@ const NTProtocolPage: React.FC = () => {
           </div>
         )}
 
-        <div className="mt-6 flex items-center justify-end gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           {info.mode === 'native' ? (
             <p className="text-xs text-theme-muted">官方 QQ 客户端桥接的账号在 QQ 客户端里登录和退出</p>
           ) : confirmLogout ? (
@@ -282,8 +292,8 @@ const NTProtocolPage: React.FC = () => {
   }
 
   return (
-    <div className="card p-6">
-      <div className="flex items-center gap-3 mb-6">
+    <div className="card p-4 sm:p-6">
+      <div className="flex flex-wrap items-start sm:items-center gap-3 mb-6">
         <div className="w-12 h-12 rounded-xl gradient-primary-br flex items-center justify-center flex-shrink-0">
           <Smartphone size={24} className="text-white" />
         </div>
@@ -291,12 +301,17 @@ const NTProtocolPage: React.FC = () => {
           <h3 className="text-lg font-semibold text-theme">NTQQ 协议</h3>
           <p className="text-sm text-theme-secondary">扫码登录的 QQ 账号，OneBot、Satori、Milky 和 WebQQ 都通过它收发消息</p>
         </div>
-        <ProtocolSettings />
+        <div className="w-full sm:w-auto flex justify-end sm:ml-auto">
+          <ProtocolSettings />
+        </div>
       </div>
       {info && (
         <LoginMethod
           config={config}
           online={info.online}
+          nativeQQSupported={info.nativeQQSupported !== false}
+          nativeQQUnsupportedReason={info.nativeQQUnsupportedReason}
+          tokenValidation={tokenStatus?.validation}
           // The account goes with the old method: show the new method's login rather than its card offline
           onSaved={(methodChanged) => {
             if (methodChanged) {

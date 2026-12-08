@@ -3,7 +3,9 @@ import { Cpu, Loader2, MonitorSmartphone, Save } from 'lucide-react'
 import { PathInput, SelectInput, usePluginContext, type PluginConfigState } from '@luckylillia-dev/plugin-sdk/webui'
 import type { NTProtocolConfig } from '../support/types'
 import {
-  describeMethod, LOGIN_MODES, LoginMode, PROTOCOLS, ProtocolId,
+  DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT,
+  describeMethod, filterProtocols, getLoginModeHint, isLoginModeSupported, LOGIN_MODES, LoginMode, PROTOCOLS, protocolLabel, ProtocolId,
+  type SupportedProtocolsInfo,
 } from './loginOptions'
 
 const ICONS = { direct: Cpu, native: MonitorSmartphone }
@@ -64,16 +66,33 @@ interface LoginMethodProps {
   config: PluginConfigState<NTProtocolConfig>
   /** Switching the mode logs this account out */
   online: boolean
+  /** Whether the host platform / native build supports NativeQQ desktop bridge (false on Android). */
+  nativeQQSupported?: boolean
+  /** User-facing explanation shown when NativeQQ desktop bridge is unavailable. */
+  nativeQQUnsupportedReason?: string
+  /** Auth Token validation state; changes re-query sign server's supported UAs while editing pure protocol. */
+  tokenValidation?: string
   onSaved: (methodChanged: boolean) => void
   /** The mode & protocol picked in the open editor, null when it is closed */
   onDraftChange?: (draft: { mode: LoginMode; protocol: ProtocolId } | null) => void
 }
 
 /** The login method of builtin:nt-protocol: which one, and the form to change it. */
-const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDraftChange }) => {
+const LoginMethod: React.FC<LoginMethodProps> = ({
+  config,
+  online,
+  nativeQQSupported = true,
+  nativeQQUnsupportedReason,
+  tokenValidation,
+  onSaved,
+  onDraftChange,
+}) => {
+  const ctx = usePluginContext()
   const { value, save, saving, error } = config
   // The settings while editing
   const [draft, setDraft] = useState<NTProtocolConfig | null>(null)
+  const [supportedInfo, setSupportedInfo] = useState<SupportedProtocolsInfo | null>(null)
+  const [loadingProtocols, setLoadingProtocols] = useState(false)
   const draftMode = draft ? draft.mode : null
   const draftProtocol = draft ? draft.protocol : null
   // A logged-in account keeps its login method: the editor goes once the account is online
@@ -83,6 +102,26 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
   useEffect(() => {
     onDraftChange?.(draftMode && draftProtocol ? { mode: draftMode, protocol: draftProtocol } : null)
   }, [draftMode, draftProtocol, onDraftChange])
+  useEffect(() => {
+    if (draftMode !== 'direct') return
+    let current = true
+    setLoadingProtocols(true)
+    ctx.api<SupportedProtocolsInfo>('/api/direct/supported-protocols?refresh=1').then(
+      (data) => {
+        if (!current) return
+        setSupportedInfo(data)
+        setLoadingProtocols(false)
+      },
+      () => {
+        if (!current) return
+        setSupportedInfo({ protocols: null, quas: null, source: 'error' })
+        setLoadingProtocols(false)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [ctx, draftMode, tokenValidation])
 
   if (error) return <p className="mb-6 text-sm text-red-500">读取登录方式失败：{error}</p>
   if (!value) return null
@@ -109,6 +148,13 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
 
   const shown = draft
   const protocol = PROTOCOLS.find(item => item.id === shown.protocol)
+  const availableProtocols = filterProtocols(supportedInfo?.protocols)
+  const restrictedBySign = supportedInfo?.source === 'sign-server' && supportedInfo.protocols !== null
+  const noSupportedProtocol = restrictedBySign && availableProtocols.length === 0
+  const selectedUnsupported = restrictedBySign && availableProtocols.length > 0
+    && !availableProtocols.some(item => item.id === shown.protocol)
+  const modeUnsupported = !isLoginModeSupported(shown.mode, nativeQQSupported)
+  const canSave = !modeUnsupported && (shown.mode !== 'direct' || (!noSupportedProtocol && !selectedUnsupported))
   const change = (patch: Partial<NTProtocolConfig>) => setDraft({ ...draft, ...patch })
 
   const submit = async () => {
@@ -125,6 +171,7 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
       <div role="radiogroup" className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {LOGIN_MODES.map((mode) => {
           const selected = shown.mode === mode.id
+          const unavailable = !isLoginModeSupported(mode.id, nativeQQSupported)
           const Icon = ICONS[mode.id]
           return (
             <button
@@ -132,7 +179,8 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => change({ mode: mode.id })}
+              disabled={unavailable}
+              onClick={() => !unavailable && change({ mode: mode.id })}
               className={`text-left p-4 rounded-xl border-2 transition-all disabled:cursor-not-allowed ${selected
                 ? 'border-pink-500 bg-pink-50 dark:bg-pink-900/20'
                 : 'border-theme-divider hover:border-theme-muted hover:bg-theme-item disabled:opacity-50 disabled:hover:bg-transparent'}`}
@@ -141,7 +189,9 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
                 <Icon size={18} className={selected ? 'text-pink-500' : 'text-theme-muted'} />
                 {mode.label}
               </div>
-              <p className="text-xs text-theme-secondary mt-1.5">{mode.hint}</p>
+              <p className="text-xs text-theme-secondary mt-1.5">
+                {getLoginModeHint(mode, nativeQQSupported, nativeQQUnsupportedReason)}
+              </p>
             </button>
           )
         })}
@@ -152,13 +202,49 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
           <label className="block text-sm font-medium text-theme-secondary mb-2">协议</label>
           <SelectInput
             value={shown.protocol}
-            options={PROTOCOLS.map(item => ({ value: item.id, label: item.label }))}
+            options={availableProtocols.map(item => ({ value: item.id, label: item.label }))}
             onChange={protocol => change({ protocol })}
+            disabled={noSupportedProtocol}
+            placeholder={noSupportedProtocol ? '无可用协议' : '请选择支持的协议'}
           />
           <p className="text-xs text-theme-muted mt-1">
             不同协议的登录记录分开保存，换了以后要重新登录
           </p>
-          {protocol?.hint && <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{protocol.hint}</p>}
+          {loadingProtocols && (
+            <p className="text-xs text-theme-muted mt-1">正在获取签名服务器支持的协议…</p>
+          )}
+          {!loadingProtocols && noSupportedProtocol && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+              当前签名账号未授权任何可用的纯协议 UA，请检查签名服务权限分组
+            </p>
+          )}
+          {!loadingProtocols && selectedUnsupported && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+              当前协议（{protocolLabel(shown.protocol)}）不在签名服务器支持的 UA 列表中，请改选以上支持的协议
+            </p>
+          )}
+          {!loadingProtocols && supportedInfo?.source === 'no-token' && (
+            <p className="text-xs text-theme-muted mt-1">
+              未配置 Auth Token，录入后将按签名服务器支持的 UA 动态显示可用协议
+            </p>
+          )}
+          {!loadingProtocols && supportedInfo?.source === 'unauthorized' && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+              Auth Token 无效或无权限，暂时显示全部协议
+            </p>
+          )}
+          {!loadingProtocols && supportedInfo?.source === 'error' && (
+            <p className="text-xs text-theme-muted mt-1">
+              暂时无法获取签名服务器支持的 UA，先显示全部协议
+            </p>
+          )}
+          {protocol?.hint && !selectedUnsupported && !noSupportedProtocol && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{protocol.hint}</p>
+          )}
+        </div>
+      ) : modeUnsupported ? (
+        <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-400 text-sm">
+          {nativeQQUnsupportedReason || DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT}，请改选上方「纯协议」后保存。
         </div>
       ) : (
         <QQPathField
@@ -175,7 +261,7 @@ const LoginMethod: React.FC<LoginMethodProps> = ({ config, online, onSaved, onDr
         >
           取消
         </button>
-        <button onClick={submit} disabled={saving} className="btn-primary flex items-center gap-2">
+        <button onClick={submit} disabled={saving || !canSave} className="btn-primary flex items-center gap-2 disabled:opacity-50">
           {saving ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
           {saving ? '保存中...' : '保存配置'}
         </button>

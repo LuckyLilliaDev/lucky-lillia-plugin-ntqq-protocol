@@ -30,7 +30,7 @@ function getMachineKey(): Buffer {
   if (_machineKey) return _machineKey
   let machineId = ''
   try {
-    if (isDockerEnvironment()) {
+    if (isDockerEnvironment() || process.platform === 'android') {
       machineId = loadMachineGuidSync().toString('hex')
     } else if (process.platform === 'win32') {
       const out = execSync('reg query "HKLM\\SOFTWARE\\Microsoft\\Cryptography" /v MachineGuid', { encoding: 'utf-8', windowsHide: true })

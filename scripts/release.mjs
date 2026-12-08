@@ -13,7 +13,13 @@ const name = '@luckylillia-dev/plugin-nt-protocol'
 export const registry = 'https://npm.cnb.cool/luckylillia/i/-/packages/'
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?$/
 const targets = ['win-x64', 'darwin-x64', 'darwin-arm64', 'linux-x64-glibc',
-  'linux-arm64-glibc', 'linux-x64-musl', 'linux-arm64-musl']
+  'linux-arm64-glibc', 'linux-x64-musl', 'linux-arm64-musl', 'android-arm64']
+
+export function validatePlatformTargets(pkg) {
+  const actualTargets = Object.values(platformPackages(pkg)).map(target => target.directory).sort()
+  assert.deepEqual(actualTargets, [...targets].sort())
+  return actualTargets
+}
 const json = file => JSON.parse(readFileSync(file, 'utf8'))
 const checksum = file => 'sha512-' + createHash('sha512').update(readFileSync(file)).digest('base64')
 
@@ -85,7 +91,7 @@ function inspectTarball(file, pkg, pack) {
         || entry.path.startsWith('lib/') || entry.path.startsWith('assets/') || entry.path.startsWith('native/production/') || entry.path === 'native/platform.cjs',
       'Unexpected published file: ' + entry.path)
     }
-    assert.deepEqual(Object.values(platformPackages(pkg)).map(target => target.directory).sort(), [...targets].sort())
+    validatePlatformTargets(pkg)
     const nativeFiles = ['native/platform.cjs', 'native/production/loader.cjs', 'native/production/targets.cjs', 'native/production/index.d.ts']
     assert.deepEqual(pack.files.filter(file => file.path.startsWith('native/')).map(file => file.path).sort(), nativeFiles.sort())
     for (const target of Object.values(platformPackages(pkg))) assert.equal(pkg.optionalDependencies[target.package], pkg.version)

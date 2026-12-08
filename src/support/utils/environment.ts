@@ -12,6 +12,14 @@ export type ProtocolMode = 'direct' | 'native'
 export type ProtocolId = 'linux' | 'windows' | 'macos' | 'watch' | 'ipad' | 'iphone' | 'harmonypad' | 'harmony'
 export type Cdn = 'cf' | 'china'
 
+export const ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE = 'Android 平台仅支持纯协议模式，不支持官方 QQ 客户端桥接（NativeQQ），请使用纯协议登录'
+export const ADDON_NATIVE_QQ_UNSUPPORTED_MESSAGE = '当前原生包仅支持纯协议模式（未包含官方 QQ 客户端桥接 NativeQQ），请使用纯协议登录'
+
+/** Whether this host OS can run the desktop official QQ client bridge (NativeQQ). Android is pure-protocol only. */
+export function isNativeQQPlatformSupported(platform: NodeJS.Platform = process.platform): boolean {
+    return platform !== 'android'
+}
+
 /**
  * How the NT protocol plugin logs in, from its settings: the pure protocol speaking `protocol`, or NativeQQ bridging
  * an official QQ client. Launch flags (`--ntqq-mode` and the others in package.json `llbot.args`) are saved into
@@ -66,6 +74,12 @@ export function getCdn(): Cdn {
 /** The manager frontend, on a different domain from the API host the native signing module talks to. */
 export function getAuthTokenPageUrl(cdn: Cdn = getCdn()): string {
     return cdn === 'china' ? 'https://llbot.wumiao.wang' : 'https://auth.luckylillia.com'
+}
+
+/** The signing service API origin, aligned with LuckyLillia.SecureSDK (`--dev` -> localhost:8090). */
+export function getSignApiBaseUrl(cdn: Cdn = getCdn(), dev: boolean = isDevMode()): string {
+    if (dev) return 'http://localhost:8090'
+    return cdn === 'china' ? 'https://llbot-api-auth.wumiao.wang' : 'https://api-auth.luckylillia.com'
 }
 
 /**

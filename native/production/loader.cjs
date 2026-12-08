@@ -68,7 +68,7 @@ function verifyFiles(root, files) {
   }
 }
 
-function inspectBundle(root, { target = detectTarget(), allTargets = false } = {}) {
+function inspectBundle(root, { target = detectTarget(), allTargets = false, nativeDir } = {}) {
   const manifest = readJson(path.join(root, 'manifest.json'))
   if (![1, 2].includes(manifest.schemaVersion) || manifest.package?.name !== NAME
       || typeof manifest.package.version !== 'string'
@@ -96,10 +96,19 @@ function inspectBundle(root, { target = detectTarget(), allTargets = false } = {
     if (!manifest.files[metadataFile] || manifest.files[metadataFile] !== item.metadataSha256) fail(`Missing build metadata hash for ${name}`)
     verifyFiles(root, { [metadataFile]: item.metadataSha256 })
     const metadata = readJson(safePath(root, metadataFile))
+    if (metadata.nativeQq !== undefined && typeof metadata.nativeQq !== 'boolean') {
+      fail(`Invalid nativeQq capability flag for ${name}`)
+    }
+    const nativeQq = metadata.nativeQq !== undefined ? metadata.nativeQq : spec.nativeQq !== false
+    if (spec.nativeQq === false && metadata.nativeQq !== false) {
+      fail(`${name} must declare nativeQq: false`)
+    }
     // Windows may ship without the injection sidecar: the default hardware-breakpoint
-    // debugger hook performs no DLL injection. sidecar === null is accepted only where
-    // the target schema marks it optional; every other platform must carry its sidecar.
-    const sidecarValid = metadata.sidecar === null ? spec.sidecarOptional === true : metadata.sidecar === spec.sidecar
+    // debugger hook performs no DLL injection. Pure-protocol / Android builds never carry
+    // a sidecar. sidecar === null is accepted only where sidecarOptional or nativeQq is false.
+    const sidecarAllowed = spec.sidecar !== null && nativeQq
+    const sidecarOptional = spec.sidecarOptional === true || !nativeQq
+    const sidecarValid = metadata.sidecar === null ? sidecarOptional : (sidecarAllowed && metadata.sidecar === spec.sidecar)
     const expectedFiles = metadata.sidecar ? ['LuckyLillia.NTQQ.node', spec.sidecar] : ['LuckyLillia.NTQQ.node']
     if (metadata.sidecarProtection && (!metadata.sidecar || spec.platform !== 'linux')) fail('Invalid sidecar protection for ' + name)
     if (metadata.preload != null) {
@@ -127,19 +136,33 @@ function inspectBundle(root, { target = detectTarget(), allTargets = false } = {
     for (const [file, hash] of Object.entries(metadata.files)) {
       if (manifest.files[`${item.directory}/${file}`] !== hash) fail(`Mismatched artifact hash for ${name}/${file}`)
     }
-    verifyFiles(safePath(root, item.directory), metadata.files)
+    let externalNative = null
+    if (nativeDir && !allTargets && name === target) {
+      externalNative = resolveNativeDir(nativeDir, metadata, spec, name)
+      const targetDir = safePath(root, item.directory)
+      const present = Object.fromEntries(Object.entries(metadata.files).filter(([file]) => fs.existsSync(safePath(targetDir, file))))
+      if (Object.keys(present).length) verifyFiles(targetDir, present)
+    } else {
+      verifyFiles(safePath(root, item.directory), metadata.files)
+    }
     // A sidecar-optional target that declares none must not carry an unanchored file in
     // its sidecar slot: otherwise an attacker with write access could drop a malicious
     // pmhq.dll that inline/hwbp mode would inject, since it is outside metadata.files.
-    if (metadata.sidecar === null && fs.existsSync(safePath(root, `${item.directory}/${spec.sidecar}`))) {
+    if (metadata.sidecar === null && spec.sidecar && fs.existsSync(safePath(root, `${item.directory}/${spec.sidecar}`))) {
       fail(`Unanchored ${spec.sidecar} present for ${name}; rebuild with --with-sidecar or remove it`)
     }
-    verified[name] = metadata
+    verified[name] = { metadata, nativeDir: externalNative }
   }
-  return { manifest, target, directory: safePath(root, entry.directory), metadata: verified[target] }
+  return {
+    manifest,
+    target,
+    directory: safePath(root, entry.directory),
+    metadata: verified[target].metadata,
+    ...(verified[target].nativeDir ? { nativeDir: verified[target].nativeDir } : {}),
+  }
 }
 
-function copyTarget(bundle, cacheDir) {
+function copyTarget(bundle, cacheDir, { platform = process.platform } = {}) {
   if (!path.isAbsolute(cacheDir)) fail('cacheDir must be an absolute path')
   const { manifest, target, metadata, directory } = bundle
   const cacheRoot = path.resolve(cacheDir)
@@ -166,18 +189,30 @@ function copyTarget(bundle, cacheDir) {
       }
     }
     verifyFiles(directory, present)
-    if (metadata.sidecar === null && fs.existsSync(safePath(directory, TARGETS[target].sidecar))) {
+    if (metadata.sidecar === null && TARGETS[target].sidecar && fs.existsSync(safePath(directory, TARGETS[target].sidecar))) {
       fail(`Unanchored ${TARGETS[target].sidecar} present in cache for ${target}`)
     }
     return missing
   }
-  if (fs.existsSync(destination) && verifyCache(destination, true).length === 0) return destination
+  const readOnlyAddon = platform === 'android' || (platform !== 'win32' && TARGETS[target]?.platform === 'android')
+  const hardenAddon = dir => {
+    if (!readOnlyAddon) return
+    const addonFile = safePath(dir, addonName)
+    if ((fs.statSync(addonFile).mode & 0o222) !== 0) fs.chmodSync(addonFile, 0o444)
+  }
+  if (fs.existsSync(destination) && verifyCache(destination, true).length === 0) {
+    hardenAddon(destination)
+    return destination
+  }
   const staging = fs.mkdtempSync(path.join(cacheRoot, '.native-'))
   try {
     for (const file of Object.keys(files)) {
       fs.copyFileSync(safePath(directory, file === addonName ? metadata.addon : file), safePath(staging, file), fs.constants.COPYFILE_EXCL)
     }
     verifyCache(staging)
+    // Android 14+ / OEM ROMs enforce read-only dynamic code loading (DCL) for
+    // executable code loaded from app-writable storage.
+    if (readOnlyAddon) fs.chmodSync(safePath(staging, addonName), 0o444)
     try { fs.renameSync(staging, destination) }
     catch (error) {
       // A temp cleaner can remove metadata while Windows keeps the loaded addon
@@ -194,12 +229,17 @@ function copyTarget(bundle, cacheDir) {
         }
       }
       verifyCache(destination)
+      hardenAddon(destination)
     }
   } finally {
     // Only these verified files can belong to this fresh staging directory. Avoid
     // Node 24's Windows recursive rm path conversion issue on non-ASCII paths.
     for (const file of Object.keys(files)) {
-      try { fs.unlinkSync(safePath(staging, file)) }
+      const staged = safePath(staging, file)
+      if (readOnlyAddon && file === addonName) {
+        try { fs.chmodSync(staged, 0o644) } catch {}
+      }
+      try { fs.unlinkSync(staged) }
       catch (error) { if (error.code !== 'ENOENT') throw error }
     }
     try { fs.rmdirSync(staging) }
@@ -212,23 +252,90 @@ function cachedAddonName(metadata) {
   return `LuckyLillia.NTQQ.${metadata.files[metadata.addon]}.node`
 }
 
-function loadNative(root, { cacheDir = path.join(tmpdir(), NAME) } = {}) {
-  const bundle = inspectBundle(path.resolve(root))
-  const requestedDirectory = copyTarget(bundle, cacheDir)
-  // musl initializes a DT_NEEDED library once per process. All copies of the
-  // same protected build must therefore use one ELF mapping, including across
-  // Workers and caller-selected cache directories. Still verify the requested
-  // cache before using the shared mapping, so damaged copies are never accepted.
-  const directory = bundle.metadata.runtime
-    ? copyTarget(bundle, path.join(tmpdir(), NAME, 'vmp-musl')) : requestedDirectory
+function resolveNativeDir(nativeDir, metadata, spec, target) {
+  if (!path.isAbsolute(nativeDir)) fail('LLBOT_NATIVE_DIR must be an absolute path')
+  if (metadata.runtime || metadata.sidecarRuntime) {
+    fail(`LLBOT_NATIVE_DIR is not supported for ${target} bundles that require a shared VMP runtime mapping`)
+  }
+  const base = path.resolve(nativeDir)
+  const companionFiles = Object.fromEntries(Object.entries(metadata.files).filter(([file]) => file !== metadata.addon))
+  if (Object.keys(companionFiles).length) verifyFiles(base, companionFiles)
+  if (metadata.sidecar === null && spec.sidecar && fs.existsSync(safePath(base, spec.sidecar))) {
+    fail(`Unanchored ${spec.sidecar} present in LLBOT_NATIVE_DIR for ${target}`)
+  }
+  const candidates = [cachedAddonName(metadata), metadata.addon, 'liblucky_lillia_ntqq.so', 'libLuckyLillia.NTQQ.so']
+  let match
+  for (const candidate of candidates) {
+    const candidatePath = safePath(base, candidate)
+    if (fs.existsSync(candidatePath)) { match = candidatePath; break }
+  }
+  if (!match) fail(`No matching native addon found in LLBOT_NATIVE_DIR (${base}) for ${target}`)
+  const expectedHash = metadata.files[metadata.addon]
+  let bytes
+  try {
+    if (fs.lstatSync(match).isSymbolicLink() || !fs.statSync(match).isFile()) fail(`Addon is not a regular file: ${match}`)
+    bytes = fs.readFileSync(match)
+  } catch (error) { fail(`Cannot read addon ${match}: ${error.message}`) }
+  if (sha256(bytes) !== expectedHash) fail(`Integrity mismatch for ${path.basename(match)}; reinstall the complete matching bundle`)
+  return { base, addonPath: match }
+}
+
+function loadAddonFile(filePath, expectedHash) {
+  let bytes
+  try {
+    if (fs.lstatSync(filePath).isSymbolicLink() || !fs.statSync(filePath).isFile()) fail(`Addon is not a regular file: ${filePath}`)
+    bytes = fs.readFileSync(filePath)
+  } catch (error) { fail(`Cannot read addon ${filePath}: ${error.message}`) }
+  if (sha256(bytes) !== expectedHash) fail(`Integrity mismatch for ${path.basename(filePath)}; reinstall the complete matching bundle`)
+  if (filePath.endsWith('.node')) return require(filePath)
+  const mod = { exports: {} }
+  process.dlopen(mod, filePath)
+  return mod.exports
+}
+
+function loadNative(root, { cacheDir = path.join(tmpdir(), NAME), nativeDir = process.env.LLBOT_NATIVE_DIR, directLoad = false } = {}) {
+  const bundle = inspectBundle(path.resolve(root), { nativeDir })
+  const expectedHash = bundle.metadata.files[bundle.metadata.addon]
+  const spec = TARGETS[bundle.target]
+  let directory
   let native
-  try { native = require(path.join(directory, cachedAddonName(bundle.metadata))) }
-  catch (error) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${error.message}`) }
+  if (nativeDir) {
+    const resolved = bundle.nativeDir
+    try { native = loadAddonFile(resolved.addonPath, expectedHash) }
+    catch (error) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}) from ${resolved.addonPath}: ${error.message}`) }
+    directory = resolved.base
+  } else if (directLoad && !bundle.metadata.runtime) {
+    directory = bundle.directory
+    try { native = loadAddonFile(safePath(directory, bundle.metadata.addon), expectedHash) }
+    catch (error) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${error.message}`) }
+  } else {
+    try {
+      const requestedDirectory = copyTarget(bundle, cacheDir)
+      // musl initializes a DT_NEEDED library once per process. All copies of the
+      // same protected build must therefore use one ELF mapping, including across
+      // Workers and caller-selected cache directories. Still verify the requested
+      // cache before using the shared mapping, so damaged copies are never accepted.
+      directory = bundle.metadata.runtime
+        ? copyTarget(bundle, path.join(tmpdir(), NAME, 'vmp-musl')) : requestedDirectory
+      native = require(path.join(directory, cachedAddonName(bundle.metadata)))
+    } catch (error) {
+      // Android SELinux often mounts tmpdir() noexec; if cache copy/dlopen fails on Android,
+      // fall back to the already SHA-256-verified bundle directory directly.
+      if (spec.platform !== 'android' || bundle.metadata.runtime) {
+        if (String(error?.message || '').startsWith(`[${NAME}]`)) throw error
+        fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${error.message}`)
+      }
+      directory = bundle.directory
+      try { native = loadAddonFile(safePath(directory, bundle.metadata.addon), expectedHash) }
+      catch (directError) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${directError.message}`) }
+    }
+  }
   if (typeof native.ping !== 'function' || native.ping() !== `lucky-lillia-node v${bundle.manifest.package.version} ok`) {
     fail('Compiled addon version does not match the bundle package version; rebuild both native artifacts')
   }
   const info = Object.freeze({ package: NAME, version: bundle.manifest.package.version,
-    variant: bundle.manifest.variant, target: bundle.target, buildId: bundle.metadata.buildId })
+    variant: bundle.manifest.variant, target: bundle.target, buildId: bundle.metadata.buildId,
+    nativeQq: bundle.metadata.nativeQq !== false })
   return Object.assign({}, native, { getNativeDirectory: () => directory, getNativeBuildInfo: () => info })
 }
 

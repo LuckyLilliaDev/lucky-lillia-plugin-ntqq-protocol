@@ -11,6 +11,8 @@ const TARGETS = Object.freeze({
   'linux-arm64-musl': { triple: 'aarch64-unknown-linux-musl', platform: 'linux', arch: 'arm64', libc: 'musl', sidecar: 'libpmhq.so' },
   'darwin-x64': { triple: 'x86_64-apple-darwin', platform: 'darwin', arch: 'x64', sidecar: 'libpmhq.dylib' },
   'darwin-arm64': { triple: 'aarch64-apple-darwin', platform: 'darwin', arch: 'arm64', sidecar: 'libpmhq.dylib' },
+  // Android runs pure-protocol mode only: no NativeQQ / desktop QQ injection sidecar.
+  'android-arm64': { triple: 'aarch64-linux-android', platform: 'android', arch: 'arm64', sidecar: null, sidecarOptional: true, nativeQq: false },
 })
 
 function resolveTarget(value) {

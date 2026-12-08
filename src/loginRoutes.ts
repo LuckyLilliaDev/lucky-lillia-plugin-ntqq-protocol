@@ -3,6 +3,7 @@ import { isNativeQQMode } from './support/utils/environment'
 import { Hono } from 'hono'
 import { createAuthTokenRoutes } from './authTokenRoutes'
 import { QuickLoginUnsupportedError } from './qqProtocol/base'
+import { getNativeQQUnsupportedReason } from './native'
 
 /** QR / quick login and logout of the scanned account; mounted by NTLoginRoutes while the NT protocol runs. */
 export function createLoginRoutes(ctx: Context): Hono {
@@ -55,6 +56,8 @@ export function createLoginRoutes(ctx: Context): Hono {
 
   // 官方 QQ 客户端桥接: 启动本机 QQ 并注入, 之后的进度看 /api/login-info 的 nativeQQ.status
   router.post('/nativeqq/launch', async (c) => {
+    const unsupportedReason = getNativeQQUnsupportedReason()
+    if (unsupportedReason) return c.json({ success: false, message: unsupportedReason }, 400)
     if (!isNativeQQMode()) return c.json({ success: false, message: '只有官方 QQ 客户端桥接需要启动 QQ' }, 400)
     try {
       await ctx.qqProtocol.launch()

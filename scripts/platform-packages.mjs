@@ -26,6 +26,24 @@ function npm(args, cwd) {
   return result.stdout
 }
 
+export function childPackageManifest(pkg, key, target) {
+  const [os, cpu, libc] = key.split('-')
+  return {
+    name: target.package,
+    version: pkg.version,
+    description: `${pkg.name} native binaries for ${key}`,
+    license: pkg.license,
+    repository: pkg.repository,
+    engines: pkg.engines,
+    os: [os],
+    cpu: [cpu],
+    ...(libc ? { libc: [libc] } : {}),
+    exports: { './package.json': './package.json' },
+    files: ['native', 'LICENSE'],
+    publishConfig: { registry, access: 'public' },
+  }
+}
+
 export function stagePlatformPackages() {
   const pkg = json(path.join(root, 'package.json'))
   const source = path.join(root, existsSync(path.join(root, 'native/production')) ? 'native/production' : 'native')
@@ -52,17 +70,12 @@ export function stagePlatformPackages() {
     }
     if (nt) {
       const manifest = json(path.join(source, 'manifest.json'))
+      assert.ok(manifest.targets?.[target.directory], `Missing ${target.directory} target in ${path.join(source, 'manifest.json')}`)
       manifest.targets = { [target.directory]: manifest.targets[target.directory] }
       manifest.files = Object.fromEntries(Object.entries(manifest.files).filter(([file]) => !file.includes('/') || file.startsWith(target.directory + '/')))
       write(path.join(native, 'manifest.json'), manifest)
     }
-    const [os, cpu, libc] = key.split('-')
-    const child = { name: target.package, version: pkg.version, description: `${pkg.name} native binaries for ${key}`,
-      license: pkg.license, repository: pkg.repository, engines: pkg.engines,
-      os: [os], cpu: [cpu], ...(libc ? { libc: [libc] } : {}),
-      exports: { './package.json': './package.json' }, files: ['native', 'LICENSE'],
-      publishConfig: { registry, access: 'public' } }
-    write(path.join(directory, 'package.json'), child)
+    write(path.join(directory, 'package.json'), childPackageManifest(pkg, key, target))
     if (existsSync(path.join(root, 'LICENSE'))) cpSync(path.join(root, 'LICENSE'), path.join(directory, 'LICENSE'))
     const loader = require(path.join(native, 'loader.cjs'))
     loader.inspectBundle(native, { target: target.directory, allTargets: nt })

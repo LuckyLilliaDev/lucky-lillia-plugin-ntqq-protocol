@@ -1,4 +1,5 @@
 import { Oidb } from '../../ntqqapi/proto'
+import { decodeFetchPinsRespSafe } from '../../ntqqapi/proto/wireCompat'
 import { Cmd } from '../direct-lib/cmd'
 import type { QQProtocolBase } from '../base'
 
@@ -12,7 +13,7 @@ export function SystemMixin<T extends abstract new (...args: any[]) => QQProtoco
       })
       const res = await this.sendPB(Cmd.Misc.FetchPins, data)
       const oidbRespBody = Oidb.Base.decode(Buffer.from(res.pb, 'hex')).body
-      return Oidb.FetchPinsResp.decode(oidbRespBody)
+      return decodeFetchPinsRespSafe(oidbRespBody)
     }
   }
   return Mixed

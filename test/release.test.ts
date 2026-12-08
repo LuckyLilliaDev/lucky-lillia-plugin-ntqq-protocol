@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { validateMetadata, validatePackage } from '../scripts/release.mjs'
+import { validateMetadata, validatePackage, validatePlatformTargets } from '../scripts/release.mjs'
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'))
@@ -46,5 +46,17 @@ describe('release validation', () => {
       { publishConfig: { access: 'public', registry: 'https://registry.npmjs.org' } },
       { private: true },
     ]) expect(() => validatePackage({ ...pkg, ...replacement })).toThrow()
+  })
+
+  it('requires all 8 platform packages including android-arm64', () => {
+    const resolved = validatePlatformTargets(pkg)
+    expect(resolved).toHaveLength(8)
+    expect(resolved).toContain('android-arm64')
+    const missingDesktop = { ...pkg, optionalDependencies: { ...pkg.optionalDependencies } }
+    delete missingDesktop.optionalDependencies['@luckylillia-dev/plugin-nt-protocol-win32-x64']
+    expect(() => validatePlatformTargets(missingDesktop)).toThrow()
+    const missingAndroid = { ...pkg, optionalDependencies: { ...pkg.optionalDependencies } }
+    delete missingAndroid.optionalDependencies['@luckylillia-dev/plugin-nt-protocol-android-arm64']
+    expect(() => validatePlatformTargets(missingAndroid)).toThrow()
   })
 })

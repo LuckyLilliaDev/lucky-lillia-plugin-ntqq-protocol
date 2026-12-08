@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "package": {
+    "name": "lucky-lillia-node",
+    "version": "0.1.0"
+  },
+  "variant": "production",
+  "target": "aarch64-linux-android",
+  "buildId": "e399500a-c411-464d-854e-75dbb843819f",
+  "profile": "release",
+  "protection": {
+    "kind": "vmprotect",
+    "mode": "ultra",
+    "options": 333568,
+    "regions": [
+      "auth_client_operation",
+      "auth_commit_binding",
+      "auth_confirm_info",
+      "auth_confirm_operation",
+      "auth_confirmation_lifetime",
+      "auth_credentials_generation",
+      "auth_http_status",
+      "auth_lifecycle_check",
+      "auth_operation_grant",
+      "auth_report_interval",
+      "auth_tls_verify",
+      "native_startup_integrity"
+    ],
+    "instructions": {
+      "auth_client_operation": 207,
+      "auth_commit_binding": 100,
+      "auth_confirm_info": 257,
+      "auth_confirm_operation": 340,
+      "auth_confirmation_lifetime": 31,
+      "auth_credentials_generation": 73,
+      "auth_http_status": 79,
+      "auth_lifecycle_check": 204,
+      "auth_operation_grant": 93,
+      "auth_report_interval": 142,
+      "auth_tls_verify": 2053,
+      "native_startup_integrity": 129
+    },
+    "exportsPreserved": true,
+    "sdkImportsRemoved": true,
+    "compatibility": {
+      "arm64": {
+        "kind": "android-emulated-tls",
+        "abi": 1,
+        "rustVersion": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "ndkVersion": "28.2.13676358",
+        "apiLevel": 28,
+        "functionPrefixes": 4831,
+        "narrowedTables": 1605
+      }
+    },
+    "sourceSha256": "3cc2cb9035023185688ede55cbb8f7e80dba70750bfaf3e503ce933bafbe7c5b",
+    "profileSha256": "cb8d8fb8c2f8c6b6d1faab1f7e337b7b72d07379976ca32d79b45e0a5b628ae0",
+    "toolVersion": "VMProtect Ultimate v 3.10.3 (build 2535) Copyright 2003-2025 VMProtect Software",
+    "target": "aarch64-linux-android",
+    "binaryFormat": "elf",
+    "nodeTarget": "android-arm64",
+    "nodeVersion": null,
+    "nodeLoadChecked": false,
+    "nodeCheckMode": "android-cross-static"
+  },
+  "nativeQq": false,
+  "addon": "LuckyLillia.NTQQ.node",
+  "sidecar": null,
+  "files": {
+    "LuckyLillia.NTQQ.node": "986500918e90b125356b59a45705b78b0b2f87dceeebc0fb78f79e5f81a184f8"
+  }
+}

@@ -639,4 +639,4 @@ export interface WindowsTokenResult {
 
 /** Absolute directory containing the matched addon and NativeQQ sidecar. */
 export declare function getNativeDirectory(): string;
-export declare function getNativeBuildInfo(): Readonly<{ package: string; version: string; variant: "production" | "development"; target: string; buildId: string }>;
+export declare function getNativeBuildInfo(): Readonly<{ package: string; version: string; variant: "production" | "development"; target: string; buildId: string; nativeQq: boolean }>;

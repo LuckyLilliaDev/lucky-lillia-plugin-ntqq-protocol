@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { describeMethod, isPasswordProtocol, protocolLoginMethods } from '../../src/client/loginOptions'
+import {
+  DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT,
+  describeMethod, filterProtocols, getLoginModeHint, isLoginModeSupported, isPasswordProtocol, LOGIN_MODES, PROTOCOLS, protocolLoginMethods,
+} from '../../src/client/loginOptions'
 import type { NTProtocolConfig } from '../../src/support/types'
 
 const saved: NTProtocolConfig = { mode: 'direct', protocol: 'macos', nativeQQ: { qqPath: '', hookMode: '' }, signCDN: 'cf', autoLoginUin: '' }
@@ -26,5 +29,25 @@ describe('login method', () => {
       expect(protocolLoginMethods(id)).toEqual(['password'])
       expect(isPasswordProtocol(id)).toBe(true)
     }
+  })
+
+  it('filters protocols dynamically while falling back to all when support is unknown', () => {
+    expect(filterProtocols(null)).toEqual(PROTOCOLS)
+    expect(filterProtocols(undefined)).toEqual(PROTOCOLS)
+    expect(filterProtocols(['windows', 'linux']).map(p => p.id)).toEqual(['linux', 'windows'])
+    expect(filterProtocols([])).toEqual([])
+  })
+
+  it('disables NativeQQ mode selection and explains why on pure-protocol hosts such as Android', () => {
+    const [directMode, nativeMode] = LOGIN_MODES
+    expect(isLoginModeSupported('direct', true)).toBe(true)
+    expect(isLoginModeSupported('native', true)).toBe(true)
+    expect(isLoginModeSupported('direct', false)).toBe(true)
+    expect(isLoginModeSupported('native', false)).toBe(false)
+
+    expect(getLoginModeHint(directMode, false, 'Android 仅支持纯协议')).toBe(directMode.hint)
+    expect(getLoginModeHint(nativeMode, true)).toBe(nativeMode.hint)
+    expect(getLoginModeHint(nativeMode, false)).toBe(DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT)
+    expect(getLoginModeHint(nativeMode, false, 'Android 平台仅支持纯协议模式')).toBe('Android 平台仅支持纯协议模式')
   })
 })

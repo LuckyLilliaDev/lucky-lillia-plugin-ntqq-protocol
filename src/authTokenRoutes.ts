@@ -2,6 +2,7 @@ import { Context } from 'cordis'
 import { Hono } from 'hono'
 import { getAuthTokenPageUrl } from './support/utils/environment'
 import { authTokenUtil } from './support/authToken'
+import { invalidateSupportedProtocolsCache } from './qqProtocol/direct-lib/supportedProtocols'
 
 // 录入只写文件, 校验和登录由协议的 AuthTokenWatcher 处理
 export function createAuthTokenRoutes(ctx: Context): Hono {
@@ -30,6 +31,7 @@ export function createAuthTokenRoutes(ctx: Context): Hono {
       return c.json({ success: false, message: 'Auth Token 不能为空' }, 400)
     }
     authTokenUtil.setToken(token)
+    invalidateSupportedProtocolsCache()
     ctx.qqProtocol.checkAuthToken()
     return c.json({ success: true, message: 'Auth Token 已保存，正在校验' })
   })

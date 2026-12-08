@@ -27,6 +27,7 @@ import { bindLoginResources } from './loginResources'
 import Store from './store'
 import { NTProtocolSchema } from './settings'
 import { LoginInfoRoutes } from './loginInfoRoutes'
+import { invalidateSupportedProtocolsCache } from './qqProtocol/direct-lib/supportedProtocols'
 import { bindLoggerFactory, setConfigLogLevel } from './support/logger'
 import { installFFmpegBridge } from './support/utils/ffmpeg'
 import * as NTQQMessaging from './universal'
@@ -68,6 +69,7 @@ export async function apply(ctx: Context, config: NTProtocolConfig) {
       updated.nativeQQ.hookMode !== selection.nativeQQ.hookMode
     )
     if (updated.mode !== selection.mode || directMoved || nativeMoved) return restart()
+    if (updated.signCDN !== selection.signCDN) invalidateSupportedProtocolsCache()
     setProtocolSelection(selection = updated)
   })
   // Read on the next protocol start; saving automatic login must not interrupt the current account.

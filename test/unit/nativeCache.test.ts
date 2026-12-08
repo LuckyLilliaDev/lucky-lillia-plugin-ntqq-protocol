@@ -10,8 +10,22 @@ const loaderPath = path.resolve(import.meta.dirname, '../../native/production/lo
 const loader = require(loaderPath)
 const { TARGETS } = require('../../native/production/targets.cjs')
 const scratch: string[] = []
+function makeWritableTree(targetPath: string) {
+  if (!fs.existsSync(targetPath)) return
+  const stat = fs.lstatSync(targetPath)
+  if (stat.isDirectory()) {
+    for (const entry of fs.readdirSync(targetPath)) makeWritableTree(path.join(targetPath, entry))
+    try { fs.chmodSync(targetPath, 0o755) } catch {}
+  } else if (stat.isFile()) {
+    try { fs.chmodSync(targetPath, 0o644) } catch {}
+  }
+}
+
 afterEach(() => {
-  for (const directory of scratch.splice(0)) fs.rmSync(directory, { recursive: true, force: true })
+  for (const directory of scratch.splice(0)) {
+    makeWritableTree(directory)
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
 })
 
 function fixture(target: string) {
@@ -46,7 +60,9 @@ describe('native cache recovery', () => {
       const { bundle, cache, cachedFiles } = fixture(target)
       const directory = loader.copyTarget(bundle, cache)
       for (const missing of Object.keys(cachedFiles)) {
-        fs.unlinkSync(path.join(directory, missing))
+        const missingPath = path.join(directory, missing)
+        try { fs.chmodSync(missingPath, 0o644) } catch {}
+        fs.unlinkSync(missingPath)
         const unchanged = Object.keys(cachedFiles).filter(name => name !== missing)
           .map(name => [name, fs.statSync(path.join(directory, name)).mtimeMs] as const)
         expect(loader.copyTarget(bundle, cache)).toBe(directory)
@@ -54,7 +70,11 @@ describe('native cache recovery', () => {
         for (const [name, time] of unchanged) expect(fs.statSync(path.join(directory, name)).mtimeMs).toBe(time)
       }
       // A cleaner can leave a directory behind after removing all its files.
-      for (const name of Object.keys(cachedFiles)) fs.unlinkSync(path.join(directory, name))
+      for (const name of Object.keys(cachedFiles)) {
+        const filePath = path.join(directory, name)
+        try { fs.chmodSync(filePath, 0o644) } catch {}
+        fs.unlinkSync(filePath)
+      }
       expect(loader.copyTarget(bundle, cache)).toBe(directory)
       loader.verifyFiles(directory, cachedFiles)
     })

@@ -1,4 +1,5 @@
 import { Action, Oidb } from '../../ntqqapi/proto'
+import { decodeIncPullRespSafe } from '../../ntqqapi/proto/wireCompat'
 import { Cmd } from '../direct-lib/cmd'
 import type { QQProtocolBase } from '../base'
 
@@ -74,7 +75,7 @@ export function FriendMixin<T extends abstract new (...args: any[]) => QQProtoco
       })
       const res = await this.sendPB(Cmd.Friend.Fetch, data)
       const oidbRespBody = Oidb.Base.decode(Buffer.from(res.pb, 'hex')).body
-      return Oidb.IncPullResp.decode(oidbRespBody)
+      return decodeIncPullRespSafe(oidbRespBody)
     }
 
     async getFriendRecommendContactArk(uin: number) {

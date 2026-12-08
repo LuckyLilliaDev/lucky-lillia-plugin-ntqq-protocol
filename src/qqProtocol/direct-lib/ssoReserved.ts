@@ -201,9 +201,21 @@ export function buildWatchReservedField(
   return Buffer.concat(parts)
 }
 
+// QQNT Kernel business commands on mobile clients (iOS / HarmonyOS) need bit 5 (0x20 = 32) in SSOReserveField.f21
+// so OIDB/TRPC gateways (e.g. 0xfd4_1 IncPull, 0x12b3_0 FetchPins) return NT UID schemas instead of legacy UIN varints.
+function isMobileNtKernelCmd(cmd: string): boolean {
+  return (
+    cmd.startsWith('OidbSvcTrpcTcp.')
+    || cmd.startsWith('trpc.msg.')
+    || cmd.startsWith('trpc.qq_new_tech.')
+    || cmd.startsWith('trpc.group_pro.')
+    || cmd.startsWith('MessageSvc.')
+  )
+}
+
 // iOS 9.3.5 reserve (LuckyLillia.Sign/src/iOS/PoC/src/frame.rs):
 //   f9=1 [f12=qimei36||guid] [!login&&!o3: f14=1] [!o3: f15=TraceParent(00-..-01)] [!o3&&uid: f16=uid]
-//   f18=0 f19=1 f20=3 f21=(isO3 ? 0 : 2) f23={1:"client_conn_seq",2:connTs} [f24=SecInfo] f26=100 f28=3 f34=1
+//   f18=0 f19=1 f20=3 f21=(isO3 ? 0 : ntKernel ? 34 : 2) f23={1:"client_conn_seq",2:connTs} [f24=SecInfo] f26=100 f28=3 f34=1
 export function buildIosReservedField(
   cmd: string,
   qimeiOrGuid: string,
@@ -221,7 +233,8 @@ export function buildIosReservedField(
   parts.push(encodeVarintField(18, 0))
   parts.push(encodeVarintField(19, 1))
   parts.push(encodeVarintField(20, 3))
-  parts.push(encodeVarintField(21, isO3 ? 0 : 2))
+  const msgType = isO3 ? 0 : (isMobileNtKernelCmd(cmd) ? 34 : 2)
+  parts.push(encodeVarintField(21, msgType))
   const ccs = Buffer.concat([
     encodeString(1, 'client_conn_seq'),
     encodeString(2, String(connTs)),
@@ -235,7 +248,7 @@ export function buildIosReservedField(
 }
 
 // HarmonyOS 9.2.71 reserve (LuckyLillia.Sign/src/Harmony/PoC/src/frame.rs, libmsf_kit.so sub_3C31B8):
-//   同 iOS, 但 f12 仅发真实注册的 qimei36 (不回落 guid), 且 f21 按 isO3/sign 设置 bit5(32) 与 bit1(2): 0/2/32/34
+//   同 iOS, 但 f12 仅发真实注册的 qimei36 (不回落 guid), 且 f21 按 isO3 / sign / NT kernel cmd 设置 bit5(32) 与 bit1(2): 0/2/32/34
 export function buildHarmonyReservedField(
   cmd: string,
   qimei36: string,
@@ -253,7 +266,7 @@ export function buildHarmonyReservedField(
   parts.push(encodeVarintField(18, 0))
   parts.push(encodeVarintField(19, 1))
   parts.push(encodeVarintField(20, 3))
-  const msgType = isO3 ? (signResult ? 32 : 0) : (signResult ? 34 : 2)
+  const msgType = isO3 ? (signResult ? 32 : 0) : (signResult || isMobileNtKernelCmd(cmd) ? 34 : 2)
   parts.push(encodeVarintField(21, msgType))
   const ccs = Buffer.concat([
     encodeString(1, 'client_conn_seq'),

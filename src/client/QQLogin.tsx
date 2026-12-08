@@ -504,7 +504,7 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
           )}
 
           {!showAccountList && (
-            <button onClick={handleQuickLogin} disabled={!selectedAccount || loginLoading} className="w-[280px] h-11 px-5 gradient-primary text-white rounded-full font-medium text-base disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all flex items-center justify-center gap-2">
+            <button onClick={handleQuickLogin} disabled={!selectedAccount || loginLoading} className="w-full max-w-[280px] h-11 px-5 gradient-primary text-white rounded-full font-medium text-base disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all flex items-center justify-center gap-2">
               {loginLoading ? (<><Loader2 size={20} className="animate-spin flex-shrink-0" /><span className="truncate">正在登录 {selectedAccount?.nickName ?? ''}...</span></>) : '登录'}
             </button>
           )}

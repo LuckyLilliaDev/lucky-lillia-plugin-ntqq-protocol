@@ -60,13 +60,13 @@ const SettingsDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
     // A click outside does not close it, or a stray one would drop what was being edited
     <div className="fixed inset-0 scrim flex items-center justify-center p-4" style={{ zIndex: 9000 }}>
       <div className="glass glass-thick r-window glass-pop w-full max-w-md">
-        <div className="flex items-center justify-between px-6 pt-5 pb-4 hairline-b">
+        <div className="flex items-center justify-between px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 hairline-b">
           <h3 className="text-lg font-semibold text-theme">NTQQ 协议 · 更多设置</h3>
           <button type="button" onClick={onClose} className="p-2 text-theme-muted hover:text-theme hover:bg-theme-item rounded-lg transition-colors">
             <X size={20} />
           </button>
         </div>
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {seconds === null ? (
             <div className="flex justify-center py-6"><Loader2 size={24} className="animate-spin text-pink-500" /></div>
           ) : (
@@ -77,7 +77,7 @@ const SettingsDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-3 px-6 pb-6">
+        <div className="flex justify-end gap-3 px-4 sm:px-6 pb-4 sm:pb-6">
           <button type="button" onClick={onClose} className="px-5 py-2 text-theme-secondary hover:bg-theme-item rounded-xl font-medium transition-colors">取消</button>
           <button type="button" onClick={save} disabled={saving || seconds === null} className="btn-primary flex items-center gap-2 disabled:opacity-50">
             {saving && <Loader2 size={18} className="animate-spin" />}保存

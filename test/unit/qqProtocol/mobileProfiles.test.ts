@@ -113,6 +113,14 @@ describe('iOS & HarmonyOS 协议常量表与白名单', () => {
 
     const harUnsigned = buildHarmonyReservedField('Client.CorrectTime', '', '', 1700000000, null)
     expect(pbFirstU64(harUnsigned, 21)).toBe(2n)
+
+    // iOS & HarmonyOS NT kernel OIDBs carry bit 5 (32) -> f21=34 so UID-based responses (0xfd4_1, 0x12b3_0) return UIDs
+    const iosOidb = buildIosReservedField('OidbSvcTrpcTcp.0xfd4_1', 'q36_demo', 'u_1', 1700000000, sec)
+    expect(pbFirstU64(iosOidb, 21)).toBe(34n)
+    const iosLogin = buildIosReservedField('trpc.login.ecdh.EcdhService.SsoNTLoginPasswordLogin', 'q36_demo', '', 1700000000, sec)
+    expect(pbFirstU64(iosLogin, 21)).toBe(2n)
+    const harUnsignedOidb = buildHarmonyReservedField('OidbSvcTrpcTcp.0x12b3_0', '', 'u_har', 1700000000, null)
+    expect(pbFirstU64(harUnsignedOidb, 21)).toBe(34n)
   })
 
   it('SsoInfoSync 对 iOS 与 HarmonyOS 产出移动端 RegisterDeviceInfo 与扩展字段', () => {

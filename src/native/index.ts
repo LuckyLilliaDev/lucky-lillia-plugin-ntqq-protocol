@@ -3,19 +3,85 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isDevMode } from '../support/utils/environment'
+import { getTempDir } from '../support/globalVars'
+import {
+  ADDON_NATIVE_QQ_UNSUPPORTED_MESSAGE,
+  ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE,
+  isDevMode,
+  isNativeQQPlatformSupported,
+} from '../support/utils/environment'
 import type { NativeSign } from './sign-types'
 import type { NativeQQ } from '../../native/production'
 
 export type { NativeQQ } from '../../native/production'
+export interface NativeBuildInfo {
+  package: string
+  version: string
+  variant: string
+  target: string
+  buildId: string
+  /** Whether this native build includes NativeQQ desktop bridge support (`false` on Android/pure-protocol). */
+  nativeQq?: boolean
+}
+
 export interface NativeAddon extends NativeSign {
-  NativeQQ: new () => NativeQQ
+  /** Present on desktop builds with NativeQQ; omitted on Android / pure-protocol builds. */
+  NativeQQ?: new () => NativeQQ
   getNativeDirectory(): string
-  getNativeBuildInfo(): { package: string; version: string; variant: string; target: string; buildId: string }
+  getNativeBuildInfo(): NativeBuildInfo
 }
 
 const requireNative = createRequire(import.meta.url)
 let addon: NativeAddon | undefined
+
+/** Returns a clear user-facing reason when NativeQQ bridge is unavailable on this platform or native build. */
+export function getNativeQQUnsupportedReason(
+  loadedAddon: Pick<NativeAddon, 'NativeQQ'> & Partial<Pick<NativeAddon, 'getNativeBuildInfo'>> | undefined = addon,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  if (!isNativeQQPlatformSupported(platform)) return ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE
+  if (loadedAddon) {
+    const buildInfo = typeof loadedAddon.getNativeBuildInfo === 'function' ? loadedAddon.getNativeBuildInfo() : undefined
+    if (buildInfo?.nativeQq === false || typeof loadedAddon.NativeQQ !== 'function') {
+      return ADDON_NATIVE_QQ_UNSUPPORTED_MESSAGE
+    }
+  }
+  return undefined
+}
+
+/** Non-throwing check of host OS and already-loaded addon (if any) for NativeQQ bridge support. */
+export function isNativeQQSupported(
+  loadedAddon: Pick<NativeAddon, 'NativeQQ'> & Partial<Pick<NativeAddon, 'getNativeBuildInfo'>> | undefined = addon,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return !getNativeQQUnsupportedReason(loadedAddon, platform)
+}
+
+/** Resolves the native extraction cache dir, avoiding non-writable `/tmp` on Android when TMPDIR is unset. */
+export function defaultNativeCacheDir(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const base = platform === 'android' && !(env.TMPDIR || env.TMP || env.TEMP)
+    ? getTempDir()
+    : tmpdir()
+  return path.join(base, 'lucky-lillia-node')
+}
+
+/** Loads and verifies a native bundle from a resolved root; pure-protocol bundles (no NativeQQ) are accepted. */
+export function loadNativeFromRoot(
+  root: string,
+  variant: 'development' | 'production',
+  cacheDir: string = defaultNativeCacheDir(),
+  nativeDir: string | undefined = process.env.LLBOT_NATIVE_DIR,
+): NativeAddon {
+  const loader = requireNative(path.join(root, 'loader.cjs'))
+  const inspected = nativeDir
+    ? loader.inspectBundle(root, { nativeDir })
+    : loader.inspectBundle(root)
+  if (inspected.manifest.variant !== variant) throw new Error('Native bundle authorization variant mismatch')
+  return loader.loadNative(root, { cacheDir, ...(nativeDir ? { nativeDir } : {}) }) as NativeAddon
+}
 
 /** One verified addon per host. Copy the entire target so Windows upgrades keep the sidecar paired. */
 export function getNativeAddon(): NativeAddon {
@@ -31,10 +97,6 @@ export function getNativeAddon(): NativeAddon {
   const selector = requireNative(selectorPath)
   // Development authorization artifacts must never fall back to a production npm package.
   const root = variant === 'development' ? bundledRoot : selector.resolveNativeRoot(pluginRoot, bundledRoot)
-  const loader = requireNative(path.join(root, 'loader.cjs'))
-  if (loader.inspectBundle(root).manifest.variant !== variant) throw new Error('Native bundle authorization variant mismatch')
-  const loaded = loader.loadNative(root, { cacheDir: path.join(tmpdir(), 'lucky-lillia-node') }) as NativeAddon
-  if (typeof loaded.NativeQQ !== 'function') throw new Error('原生包缺少 NativeQQ，请更新 NTQQ 协议插件')
-  addon = loaded
+  addon = loadNativeFromRoot(root, variant)
   return addon
 }

@@ -20,9 +20,41 @@ export const LOGIN_MODES: { id: LoginMode; label: string; hint: string }[] = [
   { id: 'native', label: '官方 QQ 客户端桥接', hint: '需要安装官方 QQ 客户端，然后 LLBot 注入' },
 ]
 
+export const DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT = '当前平台仅支持纯协议模式，不支持官方 QQ 客户端桥接'
+
+export function isLoginModeSupported(mode: LoginMode, nativeQQSupported = true): boolean {
+  return mode !== 'native' || nativeQQSupported
+}
+
+export function getLoginModeHint(
+  mode: { id: LoginMode; hint: string },
+  nativeQQSupported = true,
+  unsupportedReason?: string,
+): string {
+  if (mode.id === 'native' && !nativeQQSupported) {
+    return unsupportedReason || DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT
+  }
+  return mode.hint
+}
+
 export type InteractiveLoginMethod = 'qr' | 'password'
 
-export const PROTOCOLS: { id: ProtocolId; label: string; hint?: string; loginMethods: InteractiveLoginMethod[] }[] = [
+export type SupportedProtocolsSource = 'sign-server' | 'no-token' | 'unauthorized' | 'error'
+
+export interface SupportedProtocolsInfo {
+  protocols: ProtocolId[] | null
+  quas: string[] | null
+  source: SupportedProtocolsSource
+}
+
+export interface ProtocolOption {
+  id: ProtocolId
+  label: string
+  hint?: string
+  loginMethods: InteractiveLoginMethod[]
+}
+
+export const PROTOCOLS: ProtocolOption[] = [
   { id: 'linux', label: 'Linux', loginMethods: ['qr', 'password'] },
   { id: 'macos', label: 'macOS', loginMethods: ['qr', 'password'] },
   { id: 'windows', label: 'Windows', loginMethods: ['qr', 'password'] },
@@ -32,6 +64,13 @@ export const PROTOCOLS: { id: ProtocolId; label: string; hint?: string; loginMet
   { id: 'harmonypad', label: '鸿蒙 Pad', loginMethods: ['password'] },
   { id: 'harmony', label: '鸿蒙手机', loginMethods: ['password'], hint: '会与手机 QQ 互踢' },
 ]
+
+/** Returns all protocols when sign server support is unknown (`null`/`undefined`), or only the server-allowed subset. */
+export function filterProtocols(supported?: readonly ProtocolId[] | null): ProtocolOption[] {
+  if (supported == null) return PROTOCOLS
+  const allowed = new Set(supported)
+  return PROTOCOLS.filter(item => allowed.has(item.id))
+}
 
 export const protocolLoginMethods = (id?: string): InteractiveLoginMethod[] =>
   PROTOCOLS.find(protocol => protocol.id === id)?.loginMethods ?? ['qr']

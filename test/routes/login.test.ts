@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createTestApp } from '../helpers/testApp'
 import { createMockContext } from '../helpers/mockContext'
 import { createLoginRoutes } from '../../src/loginRoutes'
-import { createLoginInfoRoutes } from '../../src/loginInfoRoutes'
+import { createLoginInfoRoutes, createQQPathRoutes } from '../../src/loginInfoRoutes'
 import { isNativeQQMode } from '../../src/support/utils/environment'
 import { QuickLoginUnsupportedError } from '../../src/qqProtocol/base'
 
@@ -138,6 +138,24 @@ describe('login routes', () => {
       expect(res.status).toBe(500)
       expect(await res.json()).toEqual({ success: false, message: 'QQ 路径不存在' })
     })
+
+    it('rejects NativeQQ launch on Android with a clear pure-protocol message', async () => {
+      vi.mocked(isNativeQQMode).mockReturnValue(true)
+      ctx.qqProtocol.launch = vi.fn(async () => {})
+      const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+      Object.defineProperty(process, 'platform', { value: 'android', configurable: true })
+      try {
+        const res = await launch()
+        expect(res.status).toBe(400)
+        expect(await res.json()).toEqual({
+          success: false,
+          message: expect.stringContaining('Android 平台仅支持纯协议模式'),
+        })
+        expect(ctx.qqProtocol.launch).not.toHaveBeenCalled()
+      } finally {
+        if (originalPlatform) Object.defineProperty(process, 'platform', originalPlatform)
+      }
+    })
   })
 
   describe('mobile password login routes', () => {
@@ -238,6 +256,26 @@ describe('login routes', () => {
       ctx.qqProtocol.bridgeStatus = vi.fn(async () => status)
       const body = await (await createTestApp(createLoginInfoRoutes(ctx)).request('/login-info')).json()
       expect(body.data.nativeQQ).toEqual({ qqPath: '', connected: false, status })
+    })
+
+    it('marks NativeQQ unsupported on Android in login-info and qq-path routes', async () => {
+      const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
+      Object.defineProperty(process, 'platform', { value: 'android', configurable: true })
+      try {
+        const infoBody = await (await createTestApp(createLoginInfoRoutes(ctx)).request('/login-info')).json()
+        expect(infoBody.data.nativeQQSupported).toBe(false)
+        expect(infoBody.data.nativeQQUnsupportedReason).toContain('Android 平台仅支持纯协议模式')
+
+        const pathBody = await (await createTestApp(createQQPathRoutes()).request('/nativeqq/qq-path')).json()
+        expect(pathBody.data).toMatchObject({
+          detected: null,
+          platform: 'android',
+          supported: false,
+        })
+        expect(pathBody.data.reason).toContain('Android 平台仅支持纯协议模式')
+      } finally {
+        if (originalPlatform) Object.defineProperty(process, 'platform', originalPlatform)
+      }
     })
   })
 })
