@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { platformPackages, verifyPlatforms } from './platform-packages.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const repository = 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol'
+const repository = 'linyuchen/lucky-lillia-plugin-ntqq-protocol'
 const name = '@luckylillia-dev/plugin-nt-protocol'
 export const registry = 'https://npm.cnb.cool/luckylillia/i/-/packages/'
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?$/

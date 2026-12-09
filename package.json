@@ -21,7 +21,7 @@
   "license": "GPL-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol.git"
+    "url": "git+https://github.com/linyuchen/lucky-lillia-plugin-ntqq-protocol.git"
   },
   "engines": {
     "node": ">=22.15"

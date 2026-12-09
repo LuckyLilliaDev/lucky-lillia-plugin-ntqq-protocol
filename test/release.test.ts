@@ -5,7 +5,7 @@ import { validateMetadata, validatePackage, validatePlatformTargets } from '../s
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const lock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'))
 const versionSource = readFileSync(new URL('../src/version.ts', import.meta.url), 'utf8')
-const env = { GITHUB_REPOSITORY: 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol',
+const env = { GITHUB_REPOSITORY: 'linyuchen/lucky-lillia-plugin-ntqq-protocol',
   GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v' + pkg.version }
 
 describe('release validation', () => {
