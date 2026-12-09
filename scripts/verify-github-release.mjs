@@ -6,7 +6,7 @@ import { validateReleaseRecord } from './release.mjs'
 
 const release = validateReleaseRecord(JSON.parse(await readFile(path.join(process.argv[2], 'release.json'), 'utf8')))
 const repository = process.env.RELEASE_REPOSITORY
-assert.equal(repository, 'LuckyLilliaDev/lucky-lillia-plugin-ntqq-protocol')
+assert.equal(repository, 'linyuchen/lucky-lillia-plugin-ntqq-protocol')
 const url = `https://github.com/${repository}/releases/download/v${release.version}/${encodeURIComponent(release.filename)}`
 const response = await fetch(url, { signal: AbortSignal.timeout(120_000) })
 assert.equal(response.status, 200, 'GitHub release asset is not publicly downloadable')
