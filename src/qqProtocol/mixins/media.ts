@@ -13,8 +13,11 @@ export function MediaMixin<T extends abstract new (...args: any[]) => QQProtocol
       const hexStr = '08e7a00210ca01221c0a130a05080110ca011206a80602b006011a02080122050a030a1400'
       const data = Buffer.from(hexStr, 'hex')
       const resp = await this.sendPB(Cmd.Media.GetRKey, data)
-      const rkeyBody = Oidb.Base.decode(Buffer.from(resp.pb, 'hex')).body
-      return Oidb.GetRKeyResp.decode(rkeyBody)
+      const oidb = Oidb.Base.decode(Buffer.from(resp.pb, 'hex'))
+      if (oidb.errorCode !== 0) {
+        throw new Error(`getRKey OIDB 失败 (code=${oidb.errorCode}): ${oidb.errorMsg || 'unknown'}`)
+      }
+      return Oidb.GetRKeyResp.decode(oidb.body)
     }
 
     async getPrivatePttUrl(fileUuid: string) {
@@ -90,8 +93,11 @@ export function MediaMixin<T extends abstract new (...args: any[]) => QQProtocol
       })
       const data = Oidb.Base.encode({ command: 0x11c4, subCommand: 200, body })
       const res = await this.sendPB(Cmd.Media.DownloadGroupImage, data)
-      const oidbRespBody = Oidb.Base.decode(Buffer.from(res.pb, 'hex')).body
-      return Media.NTV2RichMediaResp.decode(oidbRespBody)
+      const oidb = Oidb.Base.decode(Buffer.from(res.pb, 'hex'))
+      if (oidb.errorCode !== 0) {
+        throw new Error(`getGroupImageDownloadUrl OIDB 失败 (code=${oidb.errorCode}): ${oidb.errorMsg || 'unknown'}`)
+      }
+      return Media.NTV2RichMediaResp.decode(oidb.body)
     }
 
     async getC2CImageDownloadUrl(peerUid: string, info: InferProtoModelInput<typeof Media.FileInfo>, fileUuid = '') {
@@ -105,8 +111,11 @@ export function MediaMixin<T extends abstract new (...args: any[]) => QQProtocol
       })
       const data = Oidb.Base.encode({ command: 0x11c5, subCommand: 200, body })
       const res = await this.sendPB(Cmd.Media.DownloadC2CImage, data)
-      const oidbRespBody = Oidb.Base.decode(Buffer.from(res.pb, 'hex')).body
-      return Media.NTV2RichMediaResp.decode(oidbRespBody)
+      const oidb = Oidb.Base.decode(Buffer.from(res.pb, 'hex'))
+      if (oidb.errorCode !== 0) {
+        throw new Error(`getC2CImageDownloadUrl OIDB 失败 (code=${oidb.errorCode}): ${oidb.errorMsg || 'unknown'}`)
+      }
+      return Media.NTV2RichMediaResp.decode(oidb.body)
     }
 
     async getHighwaySession() {

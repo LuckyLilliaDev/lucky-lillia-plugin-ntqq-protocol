@@ -32,8 +32,11 @@ export class RkeyManager {
   }
 
   isExpired(): boolean {
-    const now = new Date().getTime() / 1000
-    return now > this.rkeyData.expired_time
+    if (!this.rkeyData.private_rkey || !this.rkeyData.group_rkey) {
+      return true
+    }
+    const now = Date.now() / 1000
+    return now >= this.rkeyData.expired_time
   }
 
   async refreshRkey() {

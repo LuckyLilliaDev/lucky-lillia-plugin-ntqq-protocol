@@ -50,6 +50,11 @@ export async function rawElementsToSend(
           fileUuid: e.picElement.fileUuid,
           isGroup,
           peerUid: fromPeer.peerUid,
+          fileSize: e.picElement.fileSize,
+          fileName: e.picElement.fileName,
+          picWidth: e.picElement.picWidth,
+          picHeight: e.picElement.picHeight,
+          picType: e.picElement.picType,
         })
         const path = await fetchFile(url)
         out.push(await SendElement.pic(ctx, path))

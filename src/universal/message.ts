@@ -127,11 +127,16 @@ export class MessageEncoder {
           if (element.elementType === NT.ElementType.Text) {
             ntElems.push(element as NT.SendTextElement)
           } else if (element.elementType === NT.ElementType.Pic) {
-            const { originImageUrl, md5HexStr, fileUuid } = element.picElement!
+            const { originImageUrl, md5HexStr, fileUuid, fileSize, fileName, picWidth, picHeight, picType } = element.picElement!
             const url = await this.ctx.ntFileApi.getImageUrl(originImageUrl, md5HexStr, {
               fileUuid,
               isGroup,
               peerUid: this.peer.peerUid,
+              fileSize,
+              fileName,
+              picWidth,
+              picHeight,
+              picType,
             })
             const path = await this.fetchFile(url)
             ntElems.push(await SendElement.pic(this.ctx, path))

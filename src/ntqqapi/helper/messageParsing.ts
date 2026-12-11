@@ -5,6 +5,19 @@ import { unzipSync } from 'node:zlib'
 import faceConfig from './face_config.json'
 import { moveElement } from '../../support/utils'
 
+const VALID_LEGACY_PIC_URL_PREFIX = /^(?:\/(?!\/)|https?:\/\/)/i
+
+/** 老式 customFace/notOnlineImage 的 origUrl 有时只是裸 query 片段 (如 &rkey=...&spec=0), 需过滤后回退 */
+export function pickValidLegacyPicUrl(...candidates: Array<string | undefined>): string {
+  for (const raw of candidates) {
+    const trimmed = raw?.trim()
+    if (trimmed && VALID_LEGACY_PIC_URL_PREFIX.test(trimmed)) {
+      return trimmed
+    }
+  }
+  return ''
+}
+
 export function parseElements(
   elems: InferProtoModel<typeof Msg.Elem>[],
   isGroup: boolean
@@ -59,6 +72,10 @@ export function parseElements(
     // Old(TIM) format C2C image
     if (elem.notOnlineImage) {
       const img = elem.notOnlineImage
+      const resId = img.resId?.trim() || ''
+      const fileUuid = resId.includes('-')
+        ? (resId.split('-')[1] || resId)
+        : (resId || (img.fileId ? String(img.fileId) : ''))
       result.push({
         elementType: ElementType.Pic,
         picElement: {
@@ -70,8 +87,8 @@ export function parseElements(
           sourcePath: '',
           picType: img.imgType,
           picSubType: img.bizType,
-          fileUuid: img.resId.split('-')[1],
-          originImageUrl: img.origUrl,
+          fileUuid,
+          originImageUrl: pickValidLegacyPicUrl(img.origUrl, img.bigUrl, img.thumbUrl),
           summary: ''
         },
       })
@@ -91,8 +108,8 @@ export function parseElements(
           md5HexStr: cf.md5.toString('hex'),
           sourcePath: '',
           picSubType: cf.bizType,
-          fileUuid: cf.fileId.toString(),
-          originImageUrl: cf.origUrl,
+          fileUuid: cf.fileId ? cf.fileId.toString() : '',
+          originImageUrl: pickValidLegacyPicUrl(cf.origUrl, cf.bigUrl, cf.thumbUrl),
           picType: cf.imageType,
           summary: ''
         },

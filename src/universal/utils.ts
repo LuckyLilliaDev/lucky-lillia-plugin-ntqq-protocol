@@ -104,6 +104,11 @@ async function decodeElement(ctx: Context, data: NT.RawMessage, quoted = false) 
         fileUuid: v.picElement.fileUuid,
         isGroup: data.chatType === NT.ChatType.Group,
         peerUid: data.peerUid,
+        fileSize: v.picElement.fileSize,
+        fileName: v.picElement.fileName,
+        picWidth: v.picElement.picWidth,
+        picHeight: v.picElement.picHeight,
+        picType: v.picElement.picType,
       })
       buffer.push(h.img(src, {
         width: v.picElement.picWidth,

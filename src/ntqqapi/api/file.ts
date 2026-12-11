@@ -1,3 +1,4 @@
+import { InferProtoModelInput } from '@saltify/typeproto'
 import { ChatType, IMAGE_HTTP_HOST, IMAGE_HTTP_HOST_NT } from '../types'
 import path from 'node:path'
 import { createReadStream, readFileSync } from 'node:fs'
@@ -56,6 +57,40 @@ async function flashTransferUpload(uKey: string, filePath: string, fileSize: num
   }
 }
 
+export interface GetImageUrlOptions {
+  fileUuid?: string
+  isGroup?: boolean
+  peerUid?: string
+  fileSize?: number
+  fileName?: string
+  picWidth?: number
+  picHeight?: number
+  picType?: number
+}
+
+const VALID_IMAGE_URL_PREFIX = /^(?:\/(?!\/)|https?:\/\/)/i
+const NT_RKEY_HOSTS = ['multimedia.nt.qq.com.cn', 'gchat.qpic.cn'] as const
+const RKEY_EXPIRY_MARGIN_SEC = 60
+
+function isNtRkeyHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  return NT_RKEY_HOSTS.some(host => lower === host || lower.endsWith('.' + host))
+}
+
+export function applyRkeyToUrl(rawUrl: string, rawRkey: string | undefined): string {
+  if (!rawRkey) return rawUrl
+  const value = rawRkey.trim().replace(/^[?&]+/, '').replace(/^rkey=/, '')
+  if (!value) return rawUrl
+  if (/[?&]rkey=/.test(rawUrl)) {
+    return rawUrl.replace(/([?&])rkey=[^&#]*/, `$1rkey=${value}`)
+  }
+  const hashIdx = rawUrl.indexOf('#')
+  const base = hashIdx >= 0 ? rawUrl.slice(0, hashIdx) : rawUrl
+  const hash = hashIdx >= 0 ? rawUrl.slice(hashIdx) : ''
+  const sep = base.includes('?') ? '&' : '?'
+  return `${base}${sep}rkey=${value}${hash}`
+}
+
 declare module 'cordis' {
   interface Context {
     ntFileApi: NTFileApi
@@ -96,19 +131,46 @@ export class NTFileApi extends Service {
 
   // 手表老式图只有 md5 和老式 uint32 fileId (存在 picElement.fileUuid), 用 NTV2 下载请求换带 rkey 的 URL。
   // peerUid: 群是 groupCode, 私聊是对方 uid
-  private async resolveOldPicUrl(isGroup: boolean, peerUid: string, md5HexStr: string, fileUuid: string): Promise<string> {
-    const info = { md5HexStr, fileType: { type: 1, picFormat: 1000 }, original: 1 }
-    const resp = isGroup
-      ? await this.ctx.qqProtocol.getGroupImageDownloadUrl(peerUid, info, fileUuid)
-      : await this.ctx.qqProtocol.getC2CImageDownloadUrl(peerUid, info, fileUuid)
-    const d = resp.download
-    const urlPath = d?.info?.urlPath ?? ''
-    if (!urlPath || /[?&]fileid=(&|$)/.test(urlPath)) {
-      throw new Error(`NTV2 下载未解析出有效 fileid (fileUuid=${fileUuid})`)
+  private async resolveOldPicUrl(
+    isGroup: boolean,
+    peerUid: string,
+    md5HexStr: string,
+    fileUuid: string,
+    opts?: GetImageUrlOptions,
+  ): Promise<string> {
+    const info: InferProtoModelInput<typeof Media.FileInfo> = {
+      md5HexStr,
+      fileType: { type: 1, picFormat: opts?.picType || 1000 },
+      original: 1,
+      ...(opts?.fileSize ? { fileSize: opts.fileSize } : {}),
+      ...(opts?.fileName ? { fileName: opts.fileName } : {}),
+      ...(opts?.picWidth ? { width: opts.picWidth } : {}),
+      ...(opts?.picHeight ? { height: opts.picHeight } : {}),
     }
-    const domain = d!.info!.domain || 'multimedia.nt.qq.com.cn'
-    const base = domain.startsWith('http') ? domain : `https://${domain}`
-    return base + urlPath + (d!.rKeyParam ?? '')
+    const fetchWithUuid = async (uuid: string): Promise<string> => {
+      const resp = isGroup
+        ? await this.ctx.qqProtocol.getGroupImageDownloadUrl(peerUid, info, uuid)
+        : await this.ctx.qqProtocol.getC2CImageDownloadUrl(peerUid, info, uuid)
+      const d = resp.download
+      const urlPath = d?.info?.urlPath ?? ''
+      if (!urlPath || /[?&]fileid=(&|$)/.test(urlPath)) {
+        throw new Error(`NTV2 下载未解析出有效 fileid (fileUuid=${uuid || fileUuid})`)
+      }
+      const domain = d!.info!.domain || 'multimedia.nt.qq.com.cn'
+      const base = domain.startsWith('http') ? domain : `https://${domain}`
+      return applyRkeyToUrl(base + urlPath, d!.rKeyParam)
+    }
+
+    // 群老式 customFace 的 fileUuid 是旧 uint32 fileId, 不应作为 NT fileUuid 传给 0x11c4_200
+    const primaryUuid = isGroup && /^\d+$/.test(fileUuid) ? '' : fileUuid
+    try {
+      return await fetchWithUuid(primaryUuid)
+    } catch (err) {
+      if (primaryUuid) {
+        return await fetchWithUuid('')
+      }
+      throw err
+    }
   }
 
   async getFileUrl(fileUuid: string, isGroup: boolean, receiverUid: string) {
@@ -131,33 +193,41 @@ export class NTFileApi extends Service {
     }
   }
 
-  // opts 只在 originImageUrl 为空 (手表老式图) 时用来现取 URL
-  async getImageUrl(originImageUrl: string, md5HexStr: string, opts?: { fileUuid?: string, isGroup?: boolean, peerUid?: string }) {
-    const url = originImageUrl
-    if (url) {
-      if (url.startsWith('http')) {
+  // opts 只在 originImageUrl 为空或非法 (如裸 &rkey=... 片段) 时用来现取 URL
+  async getImageUrl(originImageUrl: string, md5HexStr: string, opts?: GetImageUrlOptions) {
+    const url = originImageUrl?.trim() || ''
+    if (url && VALID_IMAGE_URL_PREFIX.test(url)) {
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        try {
+          const parsedUrl = new URL(url)
+          const imageAppid = parsedUrl.searchParams.get('appid')
+          if (isNtRkeyHost(parsedUrl.hostname) && (imageAppid === '1406' || imageAppid === '1407')) {
+            const rkeyData = await this.rkeyManager.getRkey()
+            const rkey = imageAppid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
+            return rkey ? applyRkeyToUrl(url, rkey) : url
+          }
+        } catch {
+          // fall through to return raw http url
+        }
         return url
       }
       const parsedUrl = new URL(IMAGE_HTTP_HOST + url)
       const imageAppid = parsedUrl.searchParams.get('appid')
-      const isNTPic = imageAppid && ['1406', '1407'].includes(imageAppid)
+      const isNTPic = imageAppid === '1406' || imageAppid === '1407'
       if (isNTPic) {
-        const embeddedRkey = parsedUrl.searchParams.get('rkey')
-        if (embeddedRkey) {
-          return IMAGE_HTTP_HOST_NT + url
-        }
         const rkeyData = await this.rkeyManager.getRkey()
         const rkey = imageAppid === '1406' ? rkeyData.private_rkey : rkeyData.group_rkey
-        return IMAGE_HTTP_HOST_NT + url + rkey
+        const fullUrl = IMAGE_HTTP_HOST_NT + url
+        return rkey ? applyRkeyToUrl(fullUrl, rkey) : fullUrl
       }
       if (url.startsWith('/offpic_new/')) {
         return `${IMAGE_HTTP_HOST}/gchatpic_new/0/0-0-${md5HexStr.toUpperCase()}/0`
       }
       return IMAGE_HTTP_HOST + url
     }
-    if (opts?.fileUuid && opts.peerUid) {
+    if (opts?.peerUid && (opts.fileUuid || md5HexStr)) {
       try {
-        return await this.resolveOldPicUrl(opts.isGroup ?? false, opts.peerUid, md5HexStr, opts.fileUuid)
+        return await this.resolveOldPicUrl(opts.isGroup ?? false, opts.peerUid, md5HexStr, opts.fileUuid ?? '', opts)
       } catch (e) {
         this.ctx.logger.warn('[image-url] 手表老式图现取失败, 回退 md5:', (e as Error).message)
       }
@@ -725,10 +795,31 @@ export class NTFileApi extends Service {
 
   async getRKey() {
     const { result } = await this.ctx.qqProtocol.getRKey()
+    const items = result?.rkeyItems ?? []
+    if (items.length === 0) {
+      throw new Error('获取 rkey 失败: 响应中缺少 rkeyItems')
+    }
+    // type=10 为私聊 (C2C) rkey, type=20 为群聊 rkey; 服务端不保证数组顺序, 不能按 [0]/[1] 硬取
+    const privateItem = items.find(item => item.type === 10)
+      ?? (items[0] && items[0].type !== 20 ? items[0] : undefined)
+    const groupItem = items.find(item => item.type === 20)
+      ?? (items[1] && items[1].type !== 10 ? items[1] : undefined)
+    const privateRKey = privateItem?.rkey || ''
+    const groupRKey = groupItem?.rkey || ''
+    if (!privateRKey && !groupRKey) {
+      throw new Error('获取 rkey 失败: 返回的 private 与 group rkey 均为空')
+    }
+    const nowSec = Math.floor(Date.now() / 1000)
+    const expiries = [privateItem, groupItem]
+      .filter((item): item is NonNullable<typeof item> => Boolean(item?.rkey && item.ttlSec && item.ttlSec > 0))
+      .map(item => (item.createTime && item.createTime > 0 ? item.createTime : nowSec) + item.ttlSec!)
+    const expiredTime = expiries.length > 0
+      ? Math.max(0, Math.min(...expiries) - RKEY_EXPIRY_MARGIN_SEC)
+      : 0
     return {
-      privateRKey: result.rkeyItems[0].rkey!,
-      groupRKey: result.rkeyItems[1].rkey!,
-      expiredTime: result.rkeyItems[0].createTime! + result.rkeyItems[0].ttlSec!,
+      privateRKey,
+      groupRKey,
+      expiredTime,
     }
   }
 }

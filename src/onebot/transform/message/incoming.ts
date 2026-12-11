@@ -88,6 +88,11 @@ export async function transformIncomingSegments(ctx: Context, message: RawMessag
             fileUuid: picElement.fileUuid,
             isGroup: message.chatType === ChatType.Group,
             peerUid: message.peerUid,
+            fileSize: picElement.fileSize,
+            fileName: picElement.fileName,
+            picWidth: picElement.picWidth,
+            picHeight: picElement.picHeight,
+            picType: picElement.picType,
           }),
           file_size: fileSize,
         }
