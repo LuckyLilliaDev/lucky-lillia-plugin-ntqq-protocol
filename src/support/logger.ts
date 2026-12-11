@@ -24,6 +24,7 @@ export function setConfigLogLevel(level: string | undefined): void {
 
 export function bindLoggerFactory(factory: (name: string) => Logger): void {
   makeLogger = factory
+  cache.clear()
 }
 
 /** 给拿不到 ctx 的模块用。每次调用才解析真 logger: 模块 import 时工厂多半还没注入 */

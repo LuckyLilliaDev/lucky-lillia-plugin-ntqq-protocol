@@ -5,9 +5,25 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { tmpdir } = require('node:os')
+const { performance } = require('node:perf_hooks')
 const { TARGETS } = require('./targets.cjs')
 const NAME = 'lucky-lillia-node'
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex')
+const HASH_CHUNK = Buffer.allocUnsafe(64 * 1024)
+
+function sha256File(filePath) {
+  const fd = fs.openSync(filePath, 'r')
+  try {
+    const hash = crypto.createHash('sha256')
+    let bytesRead = 0
+    while ((bytesRead = fs.readSync(fd, HASH_CHUNK, 0, HASH_CHUNK.length, null)) > 0) {
+      hash.update(bytesRead === HASH_CHUNK.length ? HASH_CHUNK : HASH_CHUNK.subarray(0, bytesRead))
+    }
+    return hash.digest('hex')
+  } finally {
+    fs.closeSync(fd)
+  }
+}
 
 function fail(message) { throw new Error(`[${NAME}] ${message}`) }
 
@@ -59,12 +75,12 @@ function verifyFiles(root, files) {
   for (const [relative, hash] of Object.entries(files)) {
     const file = safePath(root, relative)
     if (!/^[a-f0-9]{64}$/.test(hash)) fail(`Invalid SHA-256 for ${relative}`)
-    let bytes
+    let actualHash
     try {
       if (!fs.statSync(file).isFile()) fail(`Artifact is not a file: ${relative}`)
-      bytes = fs.readFileSync(file)
+      actualHash = sha256File(file)
     } catch (error) { fail(`Missing artifact ${relative}: ${error.message}`) }
-    if (sha256(bytes) !== hash) fail(`Integrity mismatch for ${relative}; reinstall the complete matching bundle`)
+    if (actualHash !== hash) fail(`Integrity mismatch for ${relative}; reinstall the complete matching bundle`)
   }
 }
 
@@ -271,45 +287,50 @@ function resolveNativeDir(nativeDir, metadata, spec, target) {
   }
   if (!match) fail(`No matching native addon found in LLBOT_NATIVE_DIR (${base}) for ${target}`)
   const expectedHash = metadata.files[metadata.addon]
-  let bytes
+  let actualHash
   try {
     if (fs.lstatSync(match).isSymbolicLink() || !fs.statSync(match).isFile()) fail(`Addon is not a regular file: ${match}`)
-    bytes = fs.readFileSync(match)
+    actualHash = sha256File(match)
   } catch (error) { fail(`Cannot read addon ${match}: ${error.message}`) }
-  if (sha256(bytes) !== expectedHash) fail(`Integrity mismatch for ${path.basename(match)}; reinstall the complete matching bundle`)
+  if (actualHash !== expectedHash) fail(`Integrity mismatch for ${path.basename(match)}; reinstall the complete matching bundle`)
   return { base, addonPath: match }
 }
 
 function loadAddonFile(filePath, expectedHash) {
-  let bytes
+  let actualHash
   try {
     if (fs.lstatSync(filePath).isSymbolicLink() || !fs.statSync(filePath).isFile()) fail(`Addon is not a regular file: ${filePath}`)
-    bytes = fs.readFileSync(filePath)
+    actualHash = sha256File(filePath)
   } catch (error) { fail(`Cannot read addon ${filePath}: ${error.message}`) }
-  if (sha256(bytes) !== expectedHash) fail(`Integrity mismatch for ${path.basename(filePath)}; reinstall the complete matching bundle`)
+  if (actualHash !== expectedHash) fail(`Integrity mismatch for ${path.basename(filePath)}; reinstall the complete matching bundle`)
   if (filePath.endsWith('.node')) return require(filePath)
   const mod = { exports: {} }
   process.dlopen(mod, filePath)
   return mod.exports
 }
 
-function loadNative(root, { cacheDir = path.join(tmpdir(), NAME), nativeDir = process.env.LLBOT_NATIVE_DIR, directLoad = false } = {}) {
-  const bundle = inspectBundle(path.resolve(root), { nativeDir })
+function loadNative(root, { cacheDir = path.join(tmpdir(), NAME), nativeDir = process.env.LLBOT_NATIVE_DIR, directLoad = false, bundle: preInspected, onStage } = {}) {
+  const bundle = preInspected || inspectBundle(path.resolve(root), { nativeDir })
   const expectedHash = bundle.metadata.files[bundle.metadata.addon]
   const spec = TARGETS[bundle.target]
   let directory
   let native
   if (nativeDir) {
     const resolved = bundle.nativeDir
+    const tDlopen0 = performance.now()
     try { native = loadAddonFile(resolved.addonPath, expectedHash) }
     catch (error) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}) from ${resolved.addonPath}: ${error.message}`) }
+    if (typeof onStage === 'function') onStage('dlopen', performance.now() - tDlopen0)
     directory = resolved.base
   } else if (directLoad && !bundle.metadata.runtime) {
     directory = bundle.directory
+    const tDlopen0 = performance.now()
     try { native = loadAddonFile(safePath(directory, bundle.metadata.addon), expectedHash) }
     catch (error) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${error.message}`) }
+    if (typeof onStage === 'function') onStage('dlopen', performance.now() - tDlopen0)
   } else {
     try {
+      const tCache0 = performance.now()
       const requestedDirectory = copyTarget(bundle, cacheDir)
       // musl initializes a DT_NEEDED library once per process. All copies of the
       // same protected build must therefore use one ELF mapping, including across
@@ -317,7 +338,10 @@ function loadNative(root, { cacheDir = path.join(tmpdir(), NAME), nativeDir = pr
       // cache before using the shared mapping, so damaged copies are never accepted.
       directory = bundle.metadata.runtime
         ? copyTarget(bundle, path.join(tmpdir(), NAME, 'vmp-musl')) : requestedDirectory
+      if (typeof onStage === 'function') onStage('cacheStage', performance.now() - tCache0)
+      const tDlopen0 = performance.now()
       native = require(path.join(directory, cachedAddonName(bundle.metadata)))
+      if (typeof onStage === 'function') onStage('dlopen', performance.now() - tDlopen0)
     } catch (error) {
       // Android SELinux often mounts tmpdir() noexec; if cache copy/dlopen fails on Android,
       // fall back to the already SHA-256-verified bundle directory directly.
@@ -326,13 +350,17 @@ function loadNative(root, { cacheDir = path.join(tmpdir(), NAME), nativeDir = pr
         fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${error.message}`)
       }
       directory = bundle.directory
+      const tDlopen0 = performance.now()
       try { native = loadAddonFile(safePath(directory, bundle.metadata.addon), expectedHash) }
       catch (directError) { fail(`Failed to load ${bundle.target} (${bundle.manifest.variant}): ${directError.message}`) }
+      if (typeof onStage === 'function') onStage('dlopen', performance.now() - tDlopen0)
     }
   }
+  const tPing0 = performance.now()
   if (typeof native.ping !== 'function' || native.ping() !== `lucky-lillia-node v${bundle.manifest.package.version} ok`) {
     fail('Compiled addon version does not match the bundle package version; rebuild both native artifacts')
   }
+  if (typeof onStage === 'function') onStage('ping', performance.now() - tPing0)
   const info = Object.freeze({ package: NAME, version: bundle.manifest.package.version,
     variant: bundle.manifest.variant, target: bundle.target, buildId: bundle.metadata.buildId,
     nativeQq: bundle.metadata.nativeQq !== false })

@@ -42,17 +42,17 @@
       "buildId": "9bf29d9a-c0fe-4592-9016-568c3ad96939",
       "metadataSha256": "7f118303129b9d673bd46a273016c8d80dfafc6ce8ee99aecbc280fce25ecd18"
     },
-    "win-x64": {
-      "target": "x86_64-pc-windows-msvc",
-      "directory": "win-x64",
-      "buildId": "11297821-e497-4a30-9e89-d5c79905c5f2",
-      "metadataSha256": "db248a899887746b3a479c9c804704cbee785886f0daaddfcab876e0bde7bf66"
-    },
     "android-arm64": {
       "target": "aarch64-linux-android",
       "directory": "android-arm64",
       "buildId": "e399500a-c411-464d-854e-75dbb843819f",
       "metadataSha256": "3efba6f5f5d359aa8621ae005a1affbbf3f59c30617ad44b788a5e60e4c905d2"
+    },
+    "win-x64": {
+      "target": "x86_64-pc-windows-msvc",
+      "directory": "win-x64",
+      "buildId": "c4b32f8f-246a-491c-835d-0e945995c44c",
+      "metadataSha256": "79843e6bc9df589ce176eed202839e52aa011b9110ce97f26db87a083c2a393a"
     }
   },
   "files": {
@@ -60,7 +60,7 @@
     "darwin-arm64/libpmhq.dylib": "0d56e21040498f4ad2b1bce722be20fd560e9b96741281845b04e0b393cfd10c",
     "darwin-arm64/build.json": "00230c4505a0cb55e2e5d40f3b74040213949b4e77a975083bf84a6b1db67645",
     "index.js": "ae270f6519cd59644d97bf3cb15df53c2e1d307007dd60429a45e6407b1f6b75",
-    "loader.cjs": "aed72b9b24caa5726d0c9cd45ada04deb44f25755c26ca88bc862aecae4bef8d",
+    "loader.cjs": "947703a1fdd66e1e5817f889d861a94be441e91897b5bb7c7c0db1d9238bded0",
     "targets.cjs": "3e26664a09755b76546a5fcd8df885cec0f0c376622541d9fd848f88ac4ae2ff",
     "index.d.ts": "5d7ed6a78f05d0cc6aa763821412fe169b56b3747e4f23f2e91c1b8db94369b0",
     "package.json": "b5d9c2e41d518189f085aa34108708ea8ed145852a6edbf6d18e8198b0fc8610",
@@ -85,9 +85,9 @@
     "linux-x64-musl/liblucky_vmp_3db4d3fabf0641009a199808584212d6.so": "9fbbcf6f5e4349e259a3e9bf95752f7553ce382e2c233492989f90d2d3ce9e80",
     "linux-x64-musl/liblucky_vmp_57f948b1fd64435daa3ad478870d9292.so": "09cd2f51c67a5a14968f5f4087031debcd2092b350d9d428a9f1fac142d713c7",
     "linux-x64-musl/build.json": "7f118303129b9d673bd46a273016c8d80dfafc6ce8ee99aecbc280fce25ecd18",
-    "win-x64/LuckyLillia.NTQQ.node": "c46efc3e10e4e5b662ced11588120a753760cf91d29e154204c7d2bf373161bd",
-    "win-x64/build.json": "db248a899887746b3a479c9c804704cbee785886f0daaddfcab876e0bde7bf66",
     "android-arm64/LuckyLillia.NTQQ.node": "986500918e90b125356b59a45705b78b0b2f87dceeebc0fb78f79e5f81a184f8",
-    "android-arm64/build.json": "3efba6f5f5d359aa8621ae005a1affbbf3f59c30617ad44b788a5e60e4c905d2"
+    "android-arm64/build.json": "3efba6f5f5d359aa8621ae005a1affbbf3f59c30617ad44b788a5e60e4c905d2",
+    "win-x64/LuckyLillia.NTQQ.node": "57a161802a42f010b3e2a9e99aa7e4c8dbbdf46ec84f79e906d8afebd6760f69",
+    "win-x64/build.json": "79843e6bc9df589ce176eed202839e52aa011b9110ce97f26db87a083c2a393a"
   }
 }

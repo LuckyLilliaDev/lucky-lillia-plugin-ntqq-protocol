@@ -1,3 +1,4 @@
+import { performance } from 'node:perf_hooks'
 import { getLogger, isDebugEnabled } from '../../support/logger'
 import { getActiveProfile, type ProtocolProfile } from './profiles'
 import { getCdn, getProtocol } from '../../support/utils/environment'
@@ -12,6 +13,8 @@ import type { RelayPacket, SignLog } from '../../native/sign-types'
 import { nativeRelay, nativeWasInitialized } from '../../native/relay'
 
 const logger = getLogger('sign')
+const roundMs = (ms: number) => Math.round(ms * 10) / 10
+const roundMB = (bytes: number) => Math.round((bytes / 1048576) * 10) / 10
 
 export interface SignResult {
   sign: Buffer
@@ -45,9 +48,16 @@ export async function setupSign(opts: {
     throw new Error(`setupSign expected 16B machineGuid, got ${opts.machineGuid.length}B`)
   }
   if (opts.onRefused) reportRefusal = opts.onRefused
+  const startedAt = performance.now()
+  const cpuStart = process.cpuUsage()
+  const rssStart = process.memoryUsage().rss
+  logger.info(`[Sign] 开始初始化原生签名服务 (cdn=${opts.cdn ?? 'cf'}, hasUin=${Boolean(opts.uin)})`)
   try {
+    const tLoad0 = performance.now()
     const native = getNativeAddon()
+    const addonLoadMs = roundMs(performance.now() - tLoad0)
     const relay = nativeRelay(native, opts.sendPacket, opts.logger ?? defaultLogger)
+    const tInit0 = performance.now()
     await native.init(
       {
         botVersion: opts.botVersion,
@@ -59,9 +69,22 @@ export async function setupSign(opts: {
       packet => relay.sendPacket(packet),
       log => relay.logger(log),
     )
+    const initMs = roundMs(performance.now() - tInit0)
     relay.initialized = true
     inited = true
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    const rssDelta = roundMB(process.memoryUsage().rss - rssStart)
+    logger.info(
+      `[Sign] 原生签名服务初始化完成: total=${totalMs}ms (addonLoad=${addonLoadMs}ms, init=${initMs}ms, ` +
+      `cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms, rssDelta=${rssDelta >= 0 ? '+' : ''}${rssDelta}MB)`,
+    )
   } catch (error) {
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    logger.warn(
+      `[Sign] 原生签名服务初始化失败: total=${totalMs}ms (cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms)`,
+    )
     initError = error as Error
     throw error
   }
@@ -601,17 +624,50 @@ export function clearWatchO3Channel(): void {
 export async function validateAuthToken(token: string): Promise<'valid' | 'invalid' | number | Error> {
   const t = token.trim()
   if (!t) return 'invalid'
-  const proxy = getNativeAddon()
+  const cdn = getCdn()
+  const startedAt = performance.now()
+  const cpuStart = process.cpuUsage()
+  logger.info(`[Sign] 开始校验 auth_token (cdn=${cdn})`)
+  let addonLoadMs = 0
+  let proxy: ReturnType<typeof getNativeAddon>
+  try {
+    const tLoad0 = performance.now()
+    proxy = getNativeAddon()
+    addonLoadMs = roundMs(performance.now() - tLoad0)
+  } catch (e) {
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    logger.warn(
+      `[Sign] auth_token 校验中止 (加载原生模块失败): total=${totalMs}ms (cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms)`,
+    )
+    return e as Error
+  }
   if (typeof proxy.validateAuthToken !== 'function') {
     // 老 .node: 当网络错处理, 别误判 invalid
     return new Error('LuckyLillia.NTQQ.node 过旧 (缺 validateAuthToken), 请重新 build 并 sync:plugin')
   }
+  const tVerify0 = performance.now()
   try {
-    const r = await proxy.validateAuthToken({ authToken: t, cdn: getCdn() })
+    const r = await proxy.validateAuthToken({ authToken: t, cdn })
+    const verifyMs = roundMs(performance.now() - tVerify0)
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    const outcome = r === 'valid' ? 'valid' : r === 'invalid' ? 'invalid' : 'retry'
+    logger.info(
+      `[Sign] auth_token 校验耗时: outcome=${outcome} total=${totalMs}ms (addonLoad=${addonLoadMs}ms, httpVerify=${verifyMs}ms, ` +
+      `cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms)`,
+    )
     if (r === 'valid') return 'valid'
     if (r === 'invalid') return 'invalid'
     return new Error(r.startsWith('retry:') ? r.slice('retry:'.length) : r)
   } catch (e) {
+    const verifyMs = roundMs(performance.now() - tVerify0)
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    logger.warn(
+      `[Sign] auth_token 校验异常: total=${totalMs}ms (addonLoad=${addonLoadMs}ms, httpVerify=${verifyMs}ms, ` +
+      `cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms)`,
+    )
     return e as Error
   }
 }

@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
 import { getTempDir } from '../support/globalVars'
+import { getLogger } from '../support/logger'
 import {
   ADDON_NATIVE_QQ_UNSUPPORTED_MESSAGE,
   ANDROID_NATIVE_QQ_UNSUPPORTED_MESSAGE,
@@ -12,6 +14,8 @@ import {
 } from '../support/utils/environment'
 import type { NativeSign } from './sign-types'
 import type { NativeQQ } from '../../native/production'
+
+const logger = getLogger('native')
 
 export type { NativeQQ } from '../../native/production'
 export interface NativeBuildInfo {
@@ -68,6 +72,13 @@ export function defaultNativeCacheDir(
   return path.join(base, 'lucky-lillia-node')
 }
 
+const roundMs = (ms: number) => Math.round(ms * 10) / 10
+const roundMB = (bytes: number) => Math.round((bytes / 1048576) * 10) / 10
+
+export function isNativeAddonLoaded(): boolean {
+  return addon !== undefined
+}
+
 /** Loads and verifies a native bundle from a resolved root; pure-protocol bundles (no NativeQQ) are accepted. */
 export function loadNativeFromRoot(
   root: string,
@@ -75,12 +86,72 @@ export function loadNativeFromRoot(
   cacheDir: string = defaultNativeCacheDir(),
   nativeDir: string | undefined = process.env.LLBOT_NATIVE_DIR,
 ): NativeAddon {
-  const loader = requireNative(path.join(root, 'loader.cjs'))
-  const inspected = nativeDir
-    ? loader.inspectBundle(root, { nativeDir })
-    : loader.inspectBundle(root)
-  if (inspected.manifest.variant !== variant) throw new Error('Native bundle authorization variant mismatch')
-  return loader.loadNative(root, { cacheDir, ...(nativeDir ? { nativeDir } : {}) }) as NativeAddon
+  const startedAt = performance.now()
+  const cpuStart = process.cpuUsage()
+  const rssStart = process.memoryUsage().rss
+  logger.info(
+    `[Native] 开始加载原生模块 (variant=${variant}, root=${root}, cacheDir=${nativeDir ? `external:${nativeDir}` : cacheDir})`,
+  )
+
+  try {
+    const loader = requireNative(path.join(root, 'loader.cjs'))
+    const tInspect0 = performance.now()
+    const inspected = nativeDir
+      ? loader.inspectBundle(root, { nativeDir })
+      : loader.inspectBundle(root)
+    const inspectMs = roundMs(performance.now() - tInspect0)
+    if (inspected.manifest.variant !== variant) throw new Error('Native bundle authorization variant mismatch')
+
+    const metadataHash: string | undefined = inspected?.target
+      ? inspected?.manifest?.targets?.[inspected.target]?.metadataSha256
+      : undefined
+    const cacheStatus = nativeDir
+      ? 'external'
+      : metadataHash
+        ? (existsSync(path.join(cacheDir, `${inspected.target}-${variant}-${metadataHash}`)) ? 'hit' : 'miss')
+        : 'unknown'
+
+    let cacheStageMs = 0
+    let dlopenMs = 0
+    let pingMs = 0
+    let stageReported = false
+    const tLoad0 = performance.now()
+    const loaded = loader.loadNative(root, {
+      cacheDir,
+      ...(nativeDir ? { nativeDir } : {}),
+      bundle: inspected,
+      onStage(stage: string, ms: number) {
+        stageReported = true
+        if (stage === 'cacheStage') cacheStageMs = roundMs(ms)
+        else if (stage === 'dlopen') dlopenMs = roundMs(ms)
+        else if (stage === 'ping') pingMs = roundMs(ms)
+      },
+    }) as NativeAddon
+    if (!stageReported) {
+      dlopenMs = roundMs(performance.now() - tLoad0)
+    }
+
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    const rssNow = process.memoryUsage().rss
+    const rssDelta = roundMB(rssNow - rssStart)
+    const info = typeof loaded.getNativeBuildInfo === 'function' ? loaded.getNativeBuildInfo() : undefined
+    const resolvedDir = typeof loaded.getNativeDirectory === 'function' ? loaded.getNativeDirectory() : root
+    logger.info(
+      `[Native] 原生模块加载完成: target=${info?.target ?? inspected?.target ?? 'unknown'} variant=${variant} cache=${cacheStatus} ` +
+      `total=${totalMs}ms (inspect=${inspectMs}ms, cacheStage=${cacheStageMs}ms, dlopen=${dlopenMs}ms, ping=${pingMs}ms, ` +
+      `cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms, ` +
+      `rss=${roundMB(rssNow)}MB, rssDelta=${rssDelta >= 0 ? '+' : ''}${rssDelta}MB) dir=${resolvedDir}`,
+    )
+    return loaded
+  } catch (error) {
+    const totalMs = roundMs(performance.now() - startedAt)
+    const cpu = process.cpuUsage(cpuStart)
+    logger.warn(
+      `[Native] 原生模块加载失败: total=${totalMs}ms (cpuUser=${roundMs(cpu.user / 1000)}ms, cpuSys=${roundMs(cpu.system / 1000)}ms) err=${(error as Error).message}`,
+    )
+    throw error
+  }
 }
 
 /** One verified addon per host. Copy the entire target so Windows upgrades keep the sidecar paired. */
