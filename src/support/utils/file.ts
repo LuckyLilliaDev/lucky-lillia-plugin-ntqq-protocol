@@ -225,7 +225,7 @@ export async function getFileType(filePath: string) {
     if (!type) {
       return {
         mime: 'application/octet-stream',
-        ext: path.extname(filePath).slice(0) || '',
+        ext: path.extname(filePath).slice(1) || '',
       }
     }
 

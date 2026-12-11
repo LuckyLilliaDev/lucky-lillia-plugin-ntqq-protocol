@@ -140,8 +140,12 @@ export const IMAGE_HTTP_HOST = 'https://gchat.qpic.cn'
 export const IMAGE_HTTP_HOST_NT = 'https://multimedia.nt.qq.com.cn'
 
 export enum PicType {
-  GIF = 2000,
   JPEG = 1000,
+  PNG = 1001,
+  WEBP = 1002,
+  BMP = 1005,
+  GIF = 2000,
+  APNG = 2001,
 }
 
 export enum PicSubType {

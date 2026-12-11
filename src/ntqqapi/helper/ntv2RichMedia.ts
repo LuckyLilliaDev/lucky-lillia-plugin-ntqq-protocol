@@ -1,9 +1,24 @@
 import { InferProtoModel, InferProtoModelInput } from '@saltify/typeproto'
-import { ChatType, Peer } from '../types'
+import { ChatType, Peer, PicType } from '../types'
 import { Media } from '../proto'
 import { getFileType, getImageSize, getMd5HexFromFile, getSha1HexFromFile, getVideoInfo, uint32ToIPV4Addr } from '../../support/utils'
 import { randomInt } from 'node:crypto'
 import { stat } from 'node:fs/promises'
+
+const PIC_FORMAT_BY_EXT: Record<string, PicType> = {
+  jpg: PicType.JPEG,
+  jpeg: PicType.JPEG,
+  png: PicType.PNG,
+  webp: PicType.WEBP,
+  bmp: PicType.BMP,
+  gif: PicType.GIF,
+  apng: PicType.APNG,
+}
+
+export function resolvePicFormat(ext: string): PicType {
+  const normalized = ext.trim().replace(/^\./, '').toLowerCase()
+  return PIC_FORMAT_BY_EXT[normalized] ?? PicType.JPEG
+}
 
 interface Entity {
   type: 'video' | 'image' | 'voice'
@@ -94,10 +109,11 @@ export namespace NTV2RichMedia {
       height = entity.height ?? 0
     } else if (entity.type === 'image') {
       const { ext } = await getFileType(entity.filePath)
-      fileName = `${md5HexStr}.${ext}`
+      const normalizedExt = ext.trim().replace(/^\./, '').toLowerCase()
+      fileName = normalizedExt ? `${md5HexStr}.${normalizedExt}` : `${md5HexStr}.jpg`
       fileType = {
         type: 1,
-        picFormat: ext === 'gif' ? 2000 : 1000
+        picFormat: resolvePicFormat(normalizedExt)
       }
       width = entity.width ?? 0
       height = entity.height ?? 0
