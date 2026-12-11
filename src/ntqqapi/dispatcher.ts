@@ -315,9 +315,9 @@ function handleFriendGrayTip(ctx: Context, msg: InferProtoModel<typeof Msg.Messa
         uid: msg.routingHead.fromUid,
         isSelfSend: decoded.templParam.get('uin_str1') === ctx.qqProtocol.selfInfo.uin,
         isSelfReceive: decoded.templParam.get('uin_str2') === ctx.qqProtocol.selfInfo.uin,
-        displayAction: decoded.templParam.get('action_str')!,
-        displaySuffix: decoded.templParam.get('suffix_str')!,
-        displayActionImgUrl: decoded.templParam.get('action_img_url')!
+        displayAction: decoded.templParam.get('action_str') || decoded.templParam.get('alt_str1') || '',
+        displaySuffix: decoded.templParam.get('suffix_str') ?? '',
+        displayActionImgUrl: decoded.templParam.get('action_img_url') ?? ''
       })
     }
   } catch (e) {
@@ -516,9 +516,9 @@ async function handleGroupGrayTip(ctx: Context, msg: InferProtoModel<typeof Msg.
         senderUid: await ctx.ntUserApi.getUidByUin(uin1, groupCode),
         receiverUin: uin2,
         receiverUid: await ctx.ntUserApi.getUidByUin(uin2, groupCode),
-        displayAction: grayTip.templParam.get('action_str')!,
-        displaySuffix: grayTip.templParam.get('suffix_str')!,
-        displayActionImgUrl: grayTip.templParam.get('action_img_url')!
+        displayAction: grayTip.templParam.get('action_str') || grayTip.templParam.get('alt_str1') || '',
+        displaySuffix: grayTip.templParam.get('suffix_str') ?? '',
+        displayActionImgUrl: grayTip.templParam.get('action_img_url') ?? ''
       })
     }
   } catch (e) {
