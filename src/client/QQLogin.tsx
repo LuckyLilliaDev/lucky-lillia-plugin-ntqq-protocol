@@ -415,15 +415,15 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
   return (
     <div className="flex flex-col items-center text-center">
       {error && (
-        <div className="w-full max-w-md mb-6 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-400 text-sm text-left">
+        <div className="w-full max-w-md mb-6 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-400 text-sm text-left break-words [overflow-wrap:anywhere]">
           {error}
         </div>
       )}
       {listError && (
-        <div className="w-full max-w-md mb-6 p-3 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-300 text-sm" role="status">
+        <div className="w-full max-w-md mb-6 p-3 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-300 text-sm text-left break-words [overflow-wrap:anywhere]" role="status">
           <p>{listError}</p>
           {!listUnsupported && (
-            <button onClick={() => void fetchQuickLoginList()} className="mt-2 text-pink-500 hover:underline">重新读取账号</button>
+            <button type="button" onClick={() => void fetchQuickLoginList()} className="mt-2 text-pink-500 hover:underline whitespace-nowrap">重新读取账号</button>
           )}
         </div>
       )}
@@ -431,17 +431,17 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
       {loginMode === 'loading' && (
         <div className="flex flex-col items-center gap-4 py-10 text-sm text-theme-secondary">
           <div className="flex items-center gap-2">
-            <Loader2 size={18} className="animate-spin text-pink-500" />
-            {waitingLoginService ? '正在连接 QQ 登录服务...' : '正在读取可快速登录的账号...'}
+            <Loader2 size={18} className="animate-spin text-pink-500 shrink-0" />
+            <span>{waitingLoginService ? '正在连接 QQ 登录服务...' : '正在读取可快速登录的账号...'}</span>
           </div>
-          <div className="flex gap-6 justify-center">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 justify-center">
             {canQr && (
-              <button type="button" onClick={switchToQrMode} className="text-pink-500 hover:underline">
+              <button type="button" onClick={switchToQrMode} className="text-pink-500 hover:underline whitespace-nowrap">
                 扫码登录
               </button>
             )}
             {canPassword && (
-              <button type="button" onClick={switchToPasswordMode} className="text-pink-500 hover:underline">
+              <button type="button" onClick={switchToPasswordMode} className="text-pink-500 hover:underline whitespace-nowrap">
                 账号密码登录
               </button>
             )}
@@ -450,12 +450,12 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
       )}
 
       {canSwitchQrAndPassword && (loginMode === 'qr' || loginMode === 'password') && (
-        <div className="inline-flex p-1 mb-6 bg-theme-item rounded-xl border border-theme-divider">
+        <div className="inline-flex max-w-full p-1 mb-6 bg-theme-item rounded-xl border border-theme-divider">
           <button
             type="button"
             disabled={pwSubmitting}
             onClick={switchToQrMode}
-            className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all disabled:opacity-50 ${
+            className={`px-3 sm:px-4 py-1.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all disabled:opacity-50 ${
               loginMode === 'qr'
                 ? 'bg-theme-card text-pink-500 shadow-sm'
                 : 'text-theme-secondary hover:text-theme'
@@ -467,7 +467,7 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
             type="button"
             disabled={pwSubmitting}
             onClick={switchToPasswordMode}
-            className={`px-4 py-1.5 text-sm font-medium rounded-lg transition-all disabled:opacity-50 ${
+            className={`px-3 sm:px-4 py-1.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all disabled:opacity-50 ${
               loginMode === 'password'
                 ? 'bg-theme-card text-pink-500 shadow-sm'
                 : 'text-theme-secondary hover:text-theme'
@@ -480,21 +480,21 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
 
       {/* Quick Login Mode */}
       {loginMode === 'quick' && (
-        <div className="flex flex-col items-center gap-6">
+        <div className="w-full flex flex-col items-center gap-6">
           {!showAccountList && selectedAccount && (
-            <div className="flex flex-col items-center cursor-pointer p-4 rounded-2xl transition-colors hover:bg-pink-50 dark:hover:bg-pink-900/30" onClick={toggleAccountList}>
-              <div className="w-20 h-20 rounded-full overflow-hidden mb-3 shadow-lg">
+            <div className="flex flex-col items-center max-w-full cursor-pointer p-4 rounded-2xl transition-colors hover:bg-pink-50 dark:hover:bg-pink-900/30" onClick={toggleAccountList}>
+              <div className="w-20 h-20 rounded-full overflow-hidden mb-3 shadow-lg shrink-0">
                 <img src={selectedAccount.faceUrl} alt={selectedAccount.nickName} className="w-full h-full object-cover" />
               </div>
-              <div className="text-base text-theme mb-2">{selectedAccount.nickName}</div>
+              <div className="text-base text-theme mb-2 max-w-full truncate px-2">{selectedAccount.nickName}</div>
             </div>
           )}
 
           {showAccountList && (
-            <div className="grid grid-cols-2 gap-4 my-5 w-full max-w-md">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 my-5 w-full max-w-md">
               {accounts.map((account) => (
-                <div key={account.uin} className="flex flex-col items-center p-4 rounded-2xl cursor-pointer transition-all border-2 border-transparent hover:bg-pink-50 dark:hover:bg-pink-900/30 hover:border-pink-500" onClick={() => selectAccount(account)}>
-                  <div className="w-[60px] h-[60px] rounded-full overflow-hidden mb-2 shadow-md">
+                <div key={account.uin} className="min-w-0 flex flex-col items-center p-3 sm:p-4 rounded-2xl cursor-pointer transition-all border-2 border-transparent hover:bg-pink-50 dark:hover:bg-pink-900/30 hover:border-pink-500" onClick={() => selectAccount(account)}>
+                  <div className="w-[60px] h-[60px] rounded-full overflow-hidden mb-2 shadow-md shrink-0">
                     <img src={account.faceUrl} alt={account.nickName} className="w-full h-full object-cover" />
                   </div>
                   <div className="text-sm text-theme text-center truncate w-full px-1">{account.nickName}</div>
@@ -504,20 +504,20 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
           )}
 
           {!showAccountList && (
-            <button onClick={handleQuickLogin} disabled={!selectedAccount || loginLoading} className="w-full max-w-[280px] h-11 px-5 gradient-primary text-white rounded-full font-medium text-base disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all flex items-center justify-center gap-2">
-              {loginLoading ? (<><Loader2 size={20} className="animate-spin flex-shrink-0" /><span className="truncate">正在登录 {selectedAccount?.nickName ?? ''}...</span></>) : '登录'}
+            <button type="button" onClick={handleQuickLogin} disabled={!selectedAccount || loginLoading} className="w-full max-w-[280px] h-11 px-5 gradient-primary text-white rounded-full font-medium text-base whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all flex items-center justify-center gap-2">
+              {loginLoading ? (<><Loader2 size={20} className="animate-spin shrink-0" /><span className="truncate">正在登录 {selectedAccount?.nickName ?? ''}...</span></>) : '登录'}
             </button>
           )}
 
-          <div className="flex flex-wrap gap-6 justify-center">
-            {!showAccountList && <button type="button" onClick={toggleAccountList} className="text-pink-500 text-sm hover:underline">切换账号</button>}
+          <div className="flex flex-wrap gap-x-5 gap-y-2 justify-center">
+            {!showAccountList && <button type="button" onClick={toggleAccountList} className="text-pink-500 text-sm hover:underline whitespace-nowrap">切换账号</button>}
             {canQr && (
-              <button type="button" onClick={switchToQrMode} className="text-pink-500 text-sm hover:underline">
+              <button type="button" onClick={switchToQrMode} className="text-pink-500 text-sm hover:underline whitespace-nowrap">
                 扫码登录
               </button>
             )}
             {canPassword && (
-              <button type="button" onClick={switchToPasswordMode} className="text-pink-500 text-sm hover:underline">
+              <button type="button" onClick={switchToPasswordMode} className="text-pink-500 text-sm hover:underline whitespace-nowrap">
                 账号密码登录
               </button>
             )}
@@ -527,10 +527,10 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
 
       {/* QR Code Login Mode (Desktop / Watch) */}
       {loginMode === 'qr' && canQr && (
-        <div className="flex flex-col items-center gap-5">
-          <div className="relative inline-block">
-            <div className="relative p-5 bg-white rounded-2xl shadow-lg">
-              <canvas ref={qrCanvasRef} width="200" height="200" className="block rounded-lg" />
+        <div className="w-full flex flex-col items-center gap-5">
+          <div className="relative inline-block max-w-full">
+            <div className="relative p-4 sm:p-5 bg-white rounded-2xl shadow-lg max-w-full">
+              <canvas ref={qrCanvasRef} width="200" height="200" className="block rounded-lg max-w-full h-auto" />
               {qrExpired && (
                 <button type="button" disabled={qrLoading} className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white cursor-pointer rounded-2xl transition-opacity hover:opacity-90 disabled:cursor-wait" onClick={refreshQrCode}>
                   <RefreshCw size={32} className="mb-2" /><div>点击刷新</div>
@@ -543,28 +543,28 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
             type="button"
             onClick={refreshQrCode}
             disabled={qrLoading}
-            className="inline-flex items-center gap-2 text-sm text-pink-500 hover:underline disabled:opacity-50 disabled:cursor-wait"
+            className="inline-flex items-center gap-2 text-sm text-pink-500 hover:underline whitespace-nowrap disabled:opacity-50 disabled:cursor-wait"
           >
-            <RefreshCw size={16} className={qrLoading ? 'animate-spin' : ''} />
+            <RefreshCw size={16} className={`shrink-0 ${qrLoading ? 'animate-spin' : ''}`} />
             {qrLoading ? '正在刷新...' : '刷新二维码'}
           </button>
           {listLoading && (
             <div className="flex items-center gap-2 text-xs text-theme-muted">
-              <Loader2 size={14} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin shrink-0" />
               正在读取可快速登录的账号...
             </div>
           )}
           {!listLoading && !listError && accounts.length === 0 && (
             <div className="text-sm text-theme-muted">
               <p>没有可快速登录的账号</p>
-              <button onClick={() => void fetchQuickLoginList()} className="mt-2 text-pink-500 hover:underline">重新读取账号</button>
+              <button type="button" onClick={() => void fetchQuickLoginList()} className="mt-2 text-pink-500 hover:underline whitespace-nowrap">重新读取账号</button>
             </div>
           )}
           {qrExpired && (
-            <div className="text-sm px-4 py-2 rounded-lg bg-red-100 text-red-800">二维码已过期，请刷新</div>
+            <div className="text-sm px-4 py-2 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300">二维码已过期，请刷新</div>
           )}
           {accounts.length > 0 && (
-            <button onClick={() => setLoginMode('quick')} className="text-pink-500 text-sm hover:underline">快速登录</button>
+            <button type="button" onClick={() => setLoginMode('quick')} className="text-pink-500 text-sm hover:underline whitespace-nowrap">快速登录</button>
           )}
         </div>
       )}
@@ -573,15 +573,15 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
       {loginMode === 'password' && canPassword && (
         <div className="w-full max-w-md flex flex-col items-center gap-5">
           {activePhase === 'logging_in' && (
-            <div className="flex flex-col items-center gap-3 py-8 text-sm text-theme-secondary">
-              <Loader2 size={24} className="animate-spin text-pink-500" />
-              <div>{pwState?.message || '正在登录...'}</div>
-              <button type="button" onClick={() => void handleCancelPasswordLogin()} className="text-xs text-theme-muted hover:underline">取消</button>
+            <div className="flex flex-col items-center gap-3 py-8 text-sm text-theme-secondary max-w-full">
+              <Loader2 size={24} className="animate-spin text-pink-500 shrink-0" />
+              <div className="break-words [overflow-wrap:anywhere]">{pwState?.message || '正在登录...'}</div>
+              <button type="button" onClick={() => void handleCancelPasswordLogin()} className="text-xs text-theme-muted hover:underline whitespace-nowrap">取消</button>
             </div>
           )}
 
           {activePhase === 'captcha' && pwState?.captcha && (
-            <div className="w-full p-5 bg-theme-item rounded-2xl flex flex-col items-center gap-4 text-left">
+            <div className="w-full p-3 sm:p-5 bg-theme-item rounded-2xl flex flex-col items-center gap-4 text-left">
               <TencentCaptchaEmbed
                 url={pwState.captcha.url}
                 sid={pwState.captcha.sid}
@@ -598,34 +598,34 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
                 type="button"
                 disabled={pwSubmitting}
                 onClick={() => setCaptchaReloadKey(k => k + 1)}
-                className="text-xs text-theme-secondary hover:text-theme disabled:opacity-50 flex items-center gap-1"
+                className="text-xs text-theme-secondary hover:text-theme disabled:opacity-50 flex items-center gap-1 whitespace-nowrap"
               >
-                <RefreshCw size={13} />
+                <RefreshCw size={13} className="shrink-0" />
                 刷新验证码
               </button>
-              <button type="button" onClick={() => void handleCancelPasswordLogin()} className="text-xs text-theme-muted hover:underline">
+              <button type="button" onClick={() => void handleCancelPasswordLogin()} className="text-xs text-theme-muted hover:underline whitespace-nowrap">
                 取消并返回
               </button>
             </div>
           )}
 
           {activePhase === 'new_device_qr' && pwState?.newDevice && (
-            <div className="w-full p-5 bg-theme-item rounded-2xl flex flex-col items-center gap-4">
+            <div className="w-full p-4 sm:p-5 bg-theme-item rounded-2xl flex flex-col items-center gap-4">
               <div className="flex items-center gap-2 text-base font-medium text-theme">
-                <ShieldCheck size={20} className="text-pink-500" />
+                <ShieldCheck size={20} className="text-pink-500 shrink-0" />
                 新设备安全验证
               </div>
-              <p className="text-xs text-theme-secondary">
+              <p className="text-xs text-theme-secondary break-words [overflow-wrap:anywhere]">
                 {pwState.message || `请使用已登录 QQ ${pwState.uin ?? ''} 的手机 QQ 扫描二维码确认`}
               </p>
               {pwState.newDevice.qrPng && (
-                <div className="p-3 bg-white rounded-xl shadow">
-                  <img src={pwState.newDevice.qrPng} alt="新设备验证二维码" className="w-48 h-48 block rounded" />
+                <div className="p-3 bg-white rounded-xl shadow max-w-full">
+                  <img src={pwState.newDevice.qrPng} alt="新设备验证二维码" className="w-48 max-w-full aspect-square block rounded" />
                 </div>
               )}
               {!pwState.newDevice.manualFallback && (
                 <div className="flex items-center gap-2 text-xs text-theme-muted">
-                  <Loader2 size={14} className="animate-spin" />
+                  <Loader2 size={14} className="animate-spin shrink-0" />
                   等待手机 QQ 扫码确认...
                 </div>
               )}
@@ -634,17 +634,17 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
                   href={pwState.newDevice.qrUrl || pwState.newDevice.jumpUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-pink-500 hover:underline flex items-center gap-1"
+                  className="text-xs text-pink-500 hover:underline flex items-center gap-1 whitespace-nowrap"
                 >
                   打开验证链接
-                  <ExternalLink size={12} />
+                  <ExternalLink size={12} className="shrink-0" />
                 </a>
               )}
               {!pwState.newDevice.manualFallback && (
                 <button
                   type="button"
                   onClick={() => setShowManualNewDevice(v => !v)}
-                  className="text-xs text-pink-500 hover:underline"
+                  className="text-xs text-pink-500 hover:underline break-words"
                 >
                   {showManualNewDevice ? '收起手动凭证输入' : '手动提交验证凭证 (deviceCheckSucceedSig)'}
                 </button>
@@ -661,13 +661,13 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
                   <button
                     type="submit"
                     disabled={pwSubmitting}
-                    className="w-full h-10 gradient-primary text-white rounded-xl text-sm font-medium disabled:opacity-50"
+                    className="w-full h-10 gradient-primary text-white rounded-xl text-sm font-medium whitespace-nowrap disabled:opacity-50"
                   >
                     {pwSubmitting ? '提交中...' : '提交验证凭证'}
                   </button>
                 </form>
               )}
-              <button type="button" onClick={() => void handleCancelPasswordLogin()} className="text-xs text-theme-muted hover:underline">
+              <button type="button" onClick={() => void handleCancelPasswordLogin()} className="text-xs text-theme-muted hover:underline whitespace-nowrap">
                 取消并返回
               </button>
             </div>
@@ -703,15 +703,15 @@ const QQLogin: React.FC<QQLoginProps> = ({ protocol, loginMethod, loginMethods, 
               <button
                 type="submit"
                 disabled={pwSubmitting || !pwUin.trim() || !pwPassword}
-                className="w-full h-11 px-5 gradient-primary text-white rounded-full font-medium text-base disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                className="w-full h-11 px-5 gradient-primary text-white rounded-full font-medium text-base whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                {pwSubmitting ? (<><Loader2 size={18} className="animate-spin" />正在登录...</>) : '登录'}
+                {pwSubmitting ? (<><Loader2 size={18} className="animate-spin shrink-0" />正在登录...</>) : '登录'}
               </button>
             </form>
           )}
 
           {accounts.length > 0 && activePhase !== 'captcha' && activePhase !== 'new_device_qr' && (
-            <button onClick={() => setLoginMode('quick')} className="text-pink-500 text-sm hover:underline">
+            <button type="button" onClick={() => setLoginMode('quick')} className="text-pink-500 text-sm hover:underline whitespace-nowrap">
               快速登录已保存账号
             </button>
           )}

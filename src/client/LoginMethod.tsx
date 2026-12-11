@@ -123,7 +123,7 @@ const LoginMethod: React.FC<LoginMethodProps> = ({
     }
   }, [ctx, draftMode, tokenValidation])
 
-  if (error) return <p className="mb-6 text-sm text-red-500">读取登录方式失败：{error}</p>
+  if (error) return <p className="mb-6 text-sm text-red-500 break-words [overflow-wrap:anywhere]">读取登录方式失败：{error}</p>
   if (!value) return null
   const current = value
 
@@ -132,7 +132,7 @@ const LoginMethod: React.FC<LoginMethodProps> = ({
       <div className="flex items-center gap-3 p-4 mb-6 bg-theme-item rounded-xl">
         <div className="flex-1 min-w-0">
           <div className="text-xs text-theme-muted">登录方式</div>
-          <div className="text-sm font-medium text-theme mt-0.5">{describeMethod(current)}</div>
+          <div className="text-sm font-medium text-theme mt-0.5 break-words">{describeMethod(current)}</div>
           {online && (
             <div className="text-xs text-theme-muted mt-1">
               {current.mode === 'native' ? '已登录：在 QQ 客户端里退出登录后才能更改' : '已登录：退出登录后才能更改'}
@@ -140,7 +140,7 @@ const LoginMethod: React.FC<LoginMethodProps> = ({
           )}
         </div>
         {!online && (
-          <button onClick={() => setDraft(value)} className="btn-glass px-4 py-1.5 text-sm flex-shrink-0">更改</button>
+          <button type="button" onClick={() => setDraft(value)} className="btn-glass px-4 py-1.5 text-sm shrink-0 whitespace-nowrap">更改</button>
         )}
       </div>
     )
@@ -186,10 +186,10 @@ const LoginMethod: React.FC<LoginMethodProps> = ({
                 : 'border-theme-divider hover:border-theme-muted hover:bg-theme-item disabled:opacity-50 disabled:hover:bg-transparent'}`}
             >
               <div className={`flex items-center gap-2 text-sm font-medium ${selected ? 'text-pink-500' : 'text-theme'}`}>
-                <Icon size={18} className={selected ? 'text-pink-500' : 'text-theme-muted'} />
-                {mode.label}
+                <Icon size={18} className={`shrink-0 ${selected ? 'text-pink-500' : 'text-theme-muted'}`} />
+                <span className="min-w-0">{mode.label}</span>
               </div>
-              <p className="text-xs text-theme-secondary mt-1.5">
+              <p className="text-xs text-theme-secondary mt-1.5 break-words">
                 {getLoginModeHint(mode, nativeQQSupported, nativeQQUnsupportedReason)}
               </p>
             </button>
@@ -243,7 +243,7 @@ const LoginMethod: React.FC<LoginMethodProps> = ({
           )}
         </div>
       ) : modeUnsupported ? (
-        <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-400 text-sm">
+        <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-400 text-sm break-words [overflow-wrap:anywhere]">
           {nativeQQUnsupportedReason || DEFAULT_NATIVE_QQ_UNSUPPORTED_HINT}，请改选上方「纯协议」后保存。
         </div>
       ) : (
@@ -253,16 +253,17 @@ const LoginMethod: React.FC<LoginMethodProps> = ({
         />
       )}
 
-      <div className="flex justify-end gap-3">
+      <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3">
         <button
+          type="button"
           onClick={() => setDraft(null)}
           disabled={saving}
-          className="px-4 py-2 bg-theme-item hover:bg-theme-item-hover text-theme rounded-xl transition-colors font-medium"
+          className="px-4 py-2 bg-theme-item hover:bg-theme-item-hover text-theme rounded-xl transition-colors font-medium whitespace-nowrap shrink-0"
         >
           取消
         </button>
-        <button onClick={submit} disabled={saving || !canSave} className="btn-primary flex items-center gap-2 disabled:opacity-50">
-          {saving ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
+        <button type="button" onClick={submit} disabled={saving || !canSave} className="btn-primary flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50">
+          {saving ? <Loader2 size={18} className="animate-spin shrink-0" /> : <Save size={18} className="shrink-0" />}
           {saving ? '保存中...' : '保存配置'}
         </button>
       </div>

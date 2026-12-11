@@ -23,7 +23,7 @@ const AuthTokenCard: React.FC<{ status: AuthTokenStatus; onChanged: () => void }
 
   if (editing) {
     return (
-      <div className="p-4 mb-6 bg-theme-item rounded-xl">
+      <div className="p-4 mb-6 border border-theme-divider rounded-xl">
         <AuthTokenForm
           reason={status.hasToken ? 'replace' : 'missing'}
           authTokenPageUrl={status.authTokenPageUrl}
@@ -43,9 +43,9 @@ const AuthTokenCard: React.FC<{ status: AuthTokenStatus; onChanged: () => void }
     <div className="flex items-center gap-3 p-4 mb-6 bg-theme-item rounded-xl">
       <div className="flex-1 min-w-0">
         <div className="text-xs text-theme-muted">Auth Token</div>
-        <div className={`text-sm font-medium mt-0.5 ${tone}`}>{text}</div>
+        <div className={`text-sm font-medium mt-0.5 break-words [overflow-wrap:anywhere] ${tone}`}>{text}</div>
       </div>
-      <button onClick={() => setEditing(true)} className="btn-glass px-4 py-1.5 text-sm flex-shrink-0">
+      <button type="button" onClick={() => setEditing(true)} className="btn-glass px-4 py-1.5 text-sm shrink-0 whitespace-nowrap">
         设置
       </button>
     </div>

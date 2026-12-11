@@ -119,25 +119,25 @@ const AuthTokenForm: React.FC<AuthTokenFormProps> = ({ reason, authTokenPageUrl,
   return (
     <div className="w-full max-w-md mx-auto text-left space-y-4">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center flex-shrink-0">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center shrink-0">
           <KeyRound size={20} className="text-white" />
         </div>
-        <div>
+        <div className="min-w-0">
           <h4 className="text-base font-semibold text-theme">{title}</h4>
           <p className="text-sm text-theme-secondary mt-0.5">{hint}</p>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-400 text-sm">
+        <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-400 text-sm break-words [overflow-wrap:anywhere]">
           {error}
         </div>
       )}
 
       {statusText && (
-        <div className="p-3 bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800 rounded-xl text-theme-secondary text-sm flex items-center gap-2">
-          <Loader2 size={16} className="animate-spin text-pink-500" />
-          {statusText}
+        <div className="p-3 bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800 rounded-xl text-theme-secondary text-sm flex items-start gap-2 break-words [overflow-wrap:anywhere]">
+          <Loader2 size={16} className="animate-spin text-pink-500 shrink-0 mt-0.5" />
+          <span className="min-w-0">{statusText}</span>
         </div>
       )}
 
@@ -152,7 +152,7 @@ const AuthTokenForm: React.FC<AuthTokenFormProps> = ({ reason, authTokenPageUrl,
             }}
             onKeyPress={handleKeyPress}
             placeholder="请粘贴 Auth Token"
-            className="input-field pr-12"
+            className="input-field w-full pr-12"
             autoComplete="off"
             disabled={submitting}
           />
@@ -171,26 +171,28 @@ const AuthTokenForm: React.FC<AuthTokenFormProps> = ({ reason, authTokenPageUrl,
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs text-pink-500 hover:text-pink-600 hover:underline mt-2"
           >
-            <ExternalLink size={14} />
+            <ExternalLink size={14} className="shrink-0" />
             获取 Auth Token
           </a>
         )}
       </div>
 
-      <div className="flex justify-end gap-3">
+      <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3">
         {onCancel && (
           <button
+            type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-4 py-2.5 bg-theme-item hover:bg-theme-item-hover text-theme rounded-xl transition-colors font-medium disabled:opacity-50"
+            className="px-4 py-2.5 bg-theme-item hover:bg-theme-item-hover text-theme rounded-xl transition-colors font-medium whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             取消
           </button>
         )}
         <button
+          type="button"
           onClick={handleConfirm}
           disabled={submitting || !token.trim()}
-          className="px-6 py-2.5 btn-primary font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-5 sm:px-6 py-2.5 btn-primary font-medium transition-all whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {submitting ? '校验中...' : '验证并保存'}
         </button>

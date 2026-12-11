@@ -6,7 +6,7 @@ import { useNTStats } from './stats'
 
 // Tile fills in the 400/500 range need the shadow for a white glyph to read
 const GLYPH = 'text-white drop-shadow-[0_1px_1.4px_rgba(0,0,0,0.5)]'
-const CHIP = 'shrink-0 whitespace-nowrap text-xs text-theme-muted bg-theme-item px-2 py-0.5 rounded-full'
+const CHIP = 'max-w-full truncate whitespace-nowrap text-xs text-theme-muted bg-theme-item px-2 py-0.5 rounded-full'
 
 const formatBytes = (bytes: number): string => {
   if (!bytes || bytes <= 0) return '0 MB'
@@ -15,11 +15,11 @@ const formatBytes = (bytes: number): string => {
 }
 
 const Stat: React.FC<{ icon: React.ReactNode; label: string; value?: number; gradient: string }> = ({ icon, label, value, gradient }) => (
-  <div className="flex items-center gap-3 p-3 rounded-xl bg-theme-item">
-    <div className={`w-10 h-10 rounded-xl ${gradient} flex items-center justify-center shadow-md flex-shrink-0`}>{icon}</div>
+  <div className="flex items-center gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl bg-theme-item min-w-0">
+    <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${gradient} flex items-center justify-center shadow-md shrink-0`}>{icon}</div>
     <div className="min-w-0">
-      <p className="text-xs text-theme-muted">{label}</p>
-      <p className="text-lg font-bold text-theme truncate">{value?.toLocaleString() ?? '—'}</p>
+      <p className="text-xs text-theme-muted whitespace-nowrap truncate">{label}</p>
+      <p className="text-base sm:text-lg font-bold text-theme truncate">{value?.toLocaleString() ?? '—'}</p>
     </div>
   </div>
 )
@@ -27,9 +27,9 @@ const Stat: React.FC<{ icon: React.ReactNode; label: string; value?: number; gra
 const Meter: React.FC<{ icon: React.ReactNode; label: string; percent: number; detail: string }> = ({ icon, label, percent, detail }) => (
   <div>
     <div className="flex items-center gap-2 text-sm text-theme mb-1.5">
-      {icon}
-      <span className="font-medium">{label}</span>
-      <span className="ml-auto text-xs text-theme-muted">{detail}</span>
+      <span className="shrink-0">{icon}</span>
+      <span className="font-medium shrink-0">{label}</span>
+      <span className="ml-auto text-xs text-theme-muted truncate text-right">{detail}</span>
     </div>
     <div className="h-2 rounded-full bg-theme-item overflow-hidden">
       <div className="h-full rounded-full bg-gradient-to-r from-pink-500 to-rose-500 transition-all duration-700" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%` }} />
@@ -68,27 +68,29 @@ export const AccountCard: React.FC = () => {
   const method = stats.mode === 'native' ? '官方 QQ 客户端桥接' : `纯协议 · ${protocolLabel(stats.protocol ?? 'linux')}`
   return (
     <div className="@container">
-      <div className="flex items-center gap-3 mb-4">
-        {stats.online ? (
-          <img src={`https://thirdqq.qlogo.cn/g?b=qq&nk=${stats.uin}&s=140`} alt="头像" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-        ) : (
-          <div className="w-10 h-10 rounded-xl gradient-primary-br flex items-center justify-center shadow-md flex-shrink-0">
-            <MessageCircle size={20} className={GLYPH} />
+      <div className="flex flex-col @lg:flex-row @lg:items-center gap-2.5 @lg:gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          {stats.online ? (
+            <img src={`https://thirdqq.qlogo.cn/g?b=qq&nk=${stats.uin}&s=140`} alt="头像" className="w-10 h-10 rounded-full object-cover shrink-0" />
+          ) : (
+            <div className="w-10 h-10 rounded-xl gradient-primary-br flex items-center justify-center shadow-md shrink-0">
+              <MessageCircle size={20} className={GLYPH} />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-semibold text-theme truncate">{stats.online ? stats.nick || stats.uin : 'NTQQ 账号'}</h3>
+            <p className="text-xs text-theme-muted truncate">
+              {stats.online ? <>{stats.uin}{stats.onlineSince ? <Running since={stats.onlineSince} /> : null}</> : '还没有登录'}
+            </p>
           </div>
-        )}
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-theme truncate">{stats.online ? stats.nick || stats.uin : 'NTQQ 账号'}</h3>
-          <p className="text-xs text-theme-muted truncate">
-            {stats.online ? <>{stats.uin}{stats.onlineSince ? <Running since={stats.onlineSince} /> : null}</> : '还没有登录'}
-          </p>
         </div>
-        <div className="ml-auto flex items-center gap-1.5 flex-wrap justify-end">
+        <div className="flex items-center gap-1.5 flex-wrap @lg:justify-end @lg:max-w-[55%] min-w-0">
           <span className={CHIP}>{method}</span>
           {stats.version && <span className={CHIP}>QQ {stats.version}</span>}
         </div>
       </div>
       {stats.online ? (
-        <div className="grid grid-cols-2 @xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 @xl:grid-cols-4 gap-2.5 sm:gap-3">
           <Stat icon={<Users size={20} className={GLYPH} />} label="好友数量" value={stats.friendCount} gradient="bg-gradient-to-br from-[#f43f5e] to-[#ec4899]" />
           <Stat icon={<UsersRound size={20} className={GLYPH} />} label="群组数量" value={stats.groupCount} gradient="bg-gradient-to-br from-[#14b8a6] to-[#06b6d4]" />
           <Stat icon={<MessageSquare size={20} className={GLYPH} />} label="收到消息" value={stats.messageReceived} gradient="bg-gradient-to-br from-green-500 to-emerald-500" />

@@ -102,8 +102,8 @@ const TencentCaptchaEmbed: React.FC<TencentCaptchaEmbedProps> = ({
       <div ref={containerRef} className="w-[300px] min-h-[400px] [&_iframe]:min-h-[400px]" />
 
       {(submitting || status !== 'ready') && (
-        <div role="status" className="absolute inset-0 z-[2000000003] flex items-center justify-center gap-2 bg-white px-4 text-center text-xs text-slate-600">
-          {(submitting || status === 'loading') && <Loader2 size={16} className="animate-spin text-pink-500" />}
+        <div role="status" className="absolute inset-0 z-[2000000003] flex items-center justify-center gap-2 bg-white px-4 text-center text-xs text-slate-600 break-words [overflow-wrap:anywhere]">
+          {(submitting || status === 'loading') && <Loader2 size={16} className="animate-spin text-pink-500 shrink-0" />}
           {submitting ? '正在提交验证结果...' : status === 'loading' ? '正在加载安全验证...' :
             status === 'cancelled' ? '验证窗口已关闭' : errorMessage}
         </div>

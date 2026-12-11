@@ -15,9 +15,9 @@ const ProtocolSettings: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors flex-shrink-0"
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-sm text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-lg transition-colors shrink-0 whitespace-nowrap"
       >
-        <Settings2 size={16} />
+        <Settings2 size={16} className="shrink-0" />
         更多设置
       </button>
       {open && createPortal(<SettingsDialog onClose={() => setOpen(false)} />, document.body)}
@@ -58,15 +58,15 @@ const SettingsDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
 
   return (
     // A click outside does not close it, or a stray one would drop what was being edited
-    <div className="fixed inset-0 scrim flex items-center justify-center p-4" style={{ zIndex: 9000 }}>
-      <div className="glass glass-thick r-window glass-pop w-full max-w-md">
-        <div className="flex items-center justify-between px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 hairline-b">
-          <h3 className="text-lg font-semibold text-theme">NTQQ 协议 · 更多设置</h3>
-          <button type="button" onClick={onClose} className="p-2 text-theme-muted hover:text-theme hover:bg-theme-item rounded-lg transition-colors">
+    <div className="fixed inset-0 scrim flex items-center justify-center p-3 sm:p-4" style={{ zIndex: 9000 }}>
+      <div className="glass glass-thick r-window glass-pop w-full max-w-md max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 hairline-b">
+          <h3 className="text-base sm:text-lg font-semibold text-theme min-w-0 truncate">NTQQ 协议 · 更多设置</h3>
+          <button type="button" onClick={onClose} aria-label="关闭" className="p-2 text-theme-muted hover:text-theme hover:bg-theme-item rounded-lg transition-colors shrink-0">
             <X size={20} />
           </button>
         </div>
-        <div className="p-4 sm:p-6">
+        <div className="p-4 sm:p-6 overflow-y-auto">
           {seconds === null ? (
             <div className="flex justify-center py-6"><Loader2 size={24} className="animate-spin text-pink-500" /></div>
           ) : (
@@ -77,10 +77,10 @@ const SettingsDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-3 px-4 sm:px-6 pb-4 sm:pb-6">
-          <button type="button" onClick={onClose} className="px-5 py-2 text-theme-secondary hover:bg-theme-item rounded-xl font-medium transition-colors">取消</button>
-          <button type="button" onClick={save} disabled={saving || seconds === null} className="btn-primary flex items-center gap-2 disabled:opacity-50">
-            {saving && <Loader2 size={18} className="animate-spin" />}保存
+        <div className="flex flex-wrap justify-end gap-2.5 sm:gap-3 px-4 sm:px-6 pb-4 sm:pb-6">
+          <button type="button" onClick={onClose} className="px-4 sm:px-5 py-2 text-theme-secondary hover:bg-theme-item rounded-xl font-medium transition-colors whitespace-nowrap shrink-0">取消</button>
+          <button type="button" onClick={save} disabled={saving || seconds === null} className="btn-primary flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50">
+            {saving && <Loader2 size={18} className="animate-spin shrink-0" />}保存
           </button>
         </div>
       </div>
